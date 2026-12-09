@@ -1,6 +1,6 @@
 # x265安装指南
 
-本文提供x265的安装指南，请按照以下步骤进行安装。
+本文提供x265的安装指南，请按照以下步骤进行编译安装。
 
 ## 环境要求
 
@@ -21,33 +21,76 @@
 | 项目  | 版本    |
 | ------------ | ------------ |
 | 编译器 | GCC 10.3.1或之后的版本 |
-| make |  4.3或之后的版本 |
+| make | 4.3或之后的版本 |
 | cmake | 3.10或之后的版本 |
 
-## 安装x265
+## 编译安装x265
 
-用户获取x265的软件包后，按照如下步骤进行安装。
+编译安装x265前需要获取相应代码，编译安装过程中使用的源代码目录、安装目录和编译目录均可自定义，本文中给出的目录仅为示例。
 
-1. 创建安装目录，可自定义。
-
-    ```shell
-    mkdir -p /home/x265/
-    ```
-
-2. 解压软件包，并拷贝到安装目录。
+1. 下载dev-opt分支源码。
 
     ```shell
-    unzip x265_install.zip
-    cp -r x265_install /home/x265/
+    cd /home
+    git clone -b dev-opt https://gitcode.com/boostkit/x265.git
     ```
 
-3. 修改pkg-config配置文件的prefix项为x265安装目录。
+2. 创建编译目录、安装目录。
 
     ```shell
-    sed -i 's|^prefix=.*|prefix=/home/x265/x265_install|' /home/x265/x265_install/lib/pkgconfig/x265.pc
+    mkdir -p /home/x265/x265_build
+    mkdir -p /home/x265/x265_install
     ```
 
-## 安装FFmpeg
+3. 配置编译参数。相关参数的解释说明如下表所示。
+
+    ```shell
+    cd /home/x265/x265_build
+    cmake -S /home/x265/source/ -DCMAKE_BUILD_TYPE=Release -DENABLE_PIC=ON -DENABLE_ASSEMBLY=ON -DCMAKE_VERBOSE_MAKEFILE=ON -DCMAKE_C_FLAGS=" $CMAKE_C_FLAGS -O3  -march=armv8.2-a+sve+f64mm " -DCMAKE_CXX_FLAGS=" $CMAKE_CXX_FLAGS -O3  -march=armv8.2-a+sve+f64mm " -DHIGH_BIT_DEPTH=off -DMAIN12=off -DENABLE_TESTS=on -DENABLE_SHARED=on -DENABLE_LIBNUMA=off -DCMAKE_INSTALL_PREFIX=/home/x265/x265_install -DOPTIONAL_SVE_OPTIMIZE=on -DUSE_OPTIMAL_OPTIMIZE=on
+    ```
+
+    |参数|说明|
+    |--|--|
+    |-S /home/x265/src/source|指定源代码目录，即要进行构建的项目代码所在的目录。“/home/x265/src/source”仅为示例，可自定义。|
+    |-DCMAKE_BUILD_TYPE=Release|指定构建类型为Release，便于编译优化。|
+    |-DENABLE_PIC=ON|开启生成位置无关代码（Position Independent Code），便于动态链接。|
+    |-DENABLE_ASSEMBLY=ON|开启汇编优化，允许使用汇编代码来优化性能。|
+    |-DCMAKE_VERBOSE_MAKEFILE=ON|开启详细的Makefile输出。|
+    |-DCMAKE_C_FLAGS=" $CMAKE_C_FLAGS -O3  -march=armv8.2-a+sve+f64mm "|指定C语言编译器的参数。**-O3**表示启用最高级别的优化。-march=armv8.2-a+sve+f64mm指定Arm架构版本，同时开启SVE支持和浮点64位数学操作。|
+    |-DCMAKE_CXX_FLAGS=" $CMAKE_CXX_FLAGS -O3  -march=armv8.2-a+sve+f64mm "|指定C++语言编译器的参数，参数解释与-DCMAKE_C_FLAGS类似。|
+    |-DHIGH_BIT_DEPTH=off|关闭高位深度支持，不使能10bit。|
+    |-DMAIN12=off|关闭Main12支持，不使能12bit。|
+    |-DENABLE_TESTS=on|开启测试构建，允许构建测试用例。|
+    |-DENABLE_SHARED=on|开启共享库构建。|
+    |-DENABLE_LIBNUMA=off|关闭NUMA支持库。|
+    |-DCMAKE_INSTALL_PREFIX=/home/x265/x265_install|指定安装目录，即**make install**命令安装生成文件时要放置的位置。“/home/x265/x265_install/”仅为示例，可自定义。|
+    |-DOPTIONAL_SVE_OPTIMIZE=on|开启SVE选项。表示禁用一些在鲲鹏处理器上性能表现不好的算子。|
+    |-DUSE_OPTIMAL_OPTIMIZE=on|开启选择最优向量化优化实现。表示针对部分算子选择使用在鲲鹏处理器上性能最佳的向量化优化实现。|
+
+    根据用户需要，可添加安全配置选项：
+
+    | 选项  | 说明    |
+    | ------------ | ------------ |
+    | -fPIC | 生成位置无关代码 |
+    | -fPIE | 生成位置无关可执行文件 |
+    | -fstack-protector-strong |  启用栈溢出保护 |
+    | -D_FORTIFY_SOURCE=2 | 开启编译&运行时缓冲区溢出检查 |
+    | -ftrapv | 运行时错误检查 |
+    | -Wl,-z,relro,-z,now,-s | 开启内存安全选项，避免代码注入等攻击|
+
+4. 使用32个并行任务（线程）进行编译，可根据实际CPU核数选择。
+
+    ```shell
+    make -j 32
+    ```
+
+5. 将生成的二进制文件和库文件安装到指定的安装路径中。
+
+    ```shell
+    make install
+    ```
+
+## 编译安装FFmpeg
 
 通过FFmpeg可以调用x265进行视频编码操作，因此需要安装FFmpeg。安装完成后通过查看FFmpeg版本检查是否安装成功。编译安装过程中使用的安装目录、源代码目录和编译目录均可自定义，本文中给出的目录仅为示例。
 

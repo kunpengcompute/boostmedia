@@ -1,10 +1,21 @@
 # 颜色空间转换
 
+本页按源和目标颜色格式列出转换接口。选择接口时，请同时核对通道顺序、像素位深、采样方式和各平面的行步长。
+
 [返回模块目录](index.md) | [返回HMPP API参考](../../api_reference.md)
+
+**本页索引**
+
+- [BGRToYCbCr420](#bgrtoycbcr420) · [BGRToYUV420](#bgrtoyuv420) · [RGBToYCbCr](#rgbtoycbcr) · [RGBToYCbCr422](#rgbtoycbcr422) · [RGBToYCrCb422](#rgbtoycrcb422)
+- [RGBToYUV](#rgbtoyuv) · [RGBToYUV420](#rgbtoyuv420) · [RGBToYUV422](#rgbtoyuv422) · [YCbCrI420ToRGB24](#ycbcri420torgb24) · [YCbCrToBGR](#ycbcrtobgr)
+- [YCbCrToBGR_709CSC](#ycbcrtobgr_709csc) · [YCbCrToRGB](#ycbcrtorgb) · [YCbCr422ToRGB](#ycbcr422torgb) · [YUV420ToBGR](#yuv420tobgr) · [YUVToRGB](#yuvtorgb)
+- [YUV420ToRGB](#yuv420torgb) · [YUV422ToRGB](#yuv422torgb) · [CbYCr422ToRGB](#cbycr422torgb) · [RGBToCbYCr422](#rgbtocbycr422) · [YCbCr422ToGray](#ycbcr422togray)
+- [YCbCr422ToBGR](#ycbcr422tobgr) · [BGRToYCbCr422](#bgrtoycbcr422) · [YCrCb422ToBGR](#ycrcb422tobgr) · [YCrCb422ToRGB](#ycrcb422torgb) · [RGBToGray](#rgbtogray)
+- [GrayToRGB](#graytorgb)
 
 ## BGRToYCbCr420
 
-将图像模型由BGR格式转换为YCbCr格式，采样格式为4:2:0。依据采样方式，其中roiSize的宽和高需为2的倍数，否则，将roiSize的值修正到最近的2的倍数后，再进行计算，并返回告警信息。
+将 BGR 图像转换为 4:2:0 采样的 YCbCr 图像。ROI 的宽、高至少为 2。若某个维度为奇数，接口会将该维度减 1 后处理，并返回告警。例如，5×3 的 ROI 实际处理 4×2 个像素。
 
 计算公式如下：
 
@@ -27,7 +38,7 @@ HmppResult HMPPI\_BGRToYCbCr420\_8u\_AC4P3R\(const uint8\_t\* src, int32\_t srcS
 |src|指向源向量的指针。|非空|输入|
 |srcStep|源图像中连续行起点之间的距离（以字节为单位）。|(0,INT_MAX]|输入|
 |dst|指向目的向量的指针。|非空|输出|
-|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|(0,INT_MAX]|输入|
+|dstStep|按 Y、Cb、Cr 顺序给出三个目标平面的行步长，单位为字节。|三个元素均为正整数|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
 
 **返回值**
@@ -47,10 +58,14 @@ HmppResult HMPPI\_BGRToYCbCr420\_8u\_AC4P3R\(const uint8\_t\* src, int32\_t srcS
 **示例**
 
 ```c
+// 将 BGR 转换为 YCbCr420。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 90
-#define DST_BUFFER_SIZE_T 12
+#define DST_STEP 12
 
-int CopyExample()
+int BGRToYCbCr420Example(void)
 {
     HmppiSize roi = { 4, 4 };
     const uint8_t src[SRC_BUFFER_SIZE_T] = {
@@ -61,40 +76,53 @@ int CopyExample()
         11, 22, 33, 44, 55, 66, 77, 88, 22, 88, 77, 66, 55, 44, 33, 
         11, 22, 33, 44, 55, 66, 77, 88, 22, 88, 77, 66, 55, 44, 33
     };
-    uint8_t a[DST_BUFFER_SIZE_T], b[DST_BUFFER_SIZE_T], c[DST_BUFFER_SIZE_T];
+    uint8_t a[4 * DST_STEP];
+    uint8_t b[2 * DST_STEP];
+    uint8_t c[2 * DST_STEP];
     uint8_t *dst[3] = {a, b, c};
 
     int32_t srcStep = 15 * sizeof(uint8_t);
-    int32_t dstStep[3] = {12 * sizeof(uint8_t),12 * sizeof(uint8_t),12 * sizeof(uint8_t)};
+    int32_t dstStep[3] = {DST_STEP, DST_STEP, DST_STEP};
     HmppResult result = HMPPI_BGRToYCbCr420_8u_C3P3R(src, srcStep, dst, dstStep, roi);
 
-    printf("result = %d \ndst = ", result);
     if (result != HMPP_STS_NO_ERR) {
         printf("result error: %d\n", result);
+        return -1;
     }
-    for(int32_t i = 0; i < 3; i++){
-        int32_t dstWidth = dstStep[i] / sizeof(uint8_t);
-        for (int32_t j = 0; j < DST_BUFFER_SIZE_T; j++) {
-            if( j % dstWidth == 0 ){
-                printf("\n");
+    // 4:2:0 的两个色度平面各有亮度平面一半的宽度和高度。
+    for (int32_t i = 0; i < 3; ++i) {
+        const int32_t width = i == 0 ? roi.width : roi.width / 2;
+        const int32_t height = i == 0 ? roi.height : roi.height / 2;
+        for (int32_t y = 0; y < height; ++y) {
+            for (int32_t x = 0; x < width; ++x) {
+                printf("%3u ", (unsigned)dst[i][y * dstStep[i] + x]);
             }
-            printf("%3d ",dst[i][j]);       
+            printf("\n");
         }
     }
-    printf("\n");
     return 0;
+}
+
+int main(void)
+{
+    return BGRToYCbCr420Example();
 }
 ```
 
 运行结果：
 
 ```text
-result = 0
-dst =
- 37  65  74  80   0   0   0   0   0   0   0   0
-121 133   0   0   0   0   0   0   0   0   0   0
-133 111   0   0   0   0   0   0   0   0   0   0
+ 37  65  74  80
+ 37  65  74  80
+ 37  65  74  80
+ 37  65  74  80
+121 133
+121 133
+133 111
+133 111
 ```
+
+输出说明：依次打印 Y、Cb 和 Cr 三个平面的有效像素。Y 平面有 4 行、每行 4 个值，两个色度平面各有 2 行、每行 2 个值。每行末尾的填充字节不参与打印。
 
 ## BGRToYUV420
 
@@ -102,11 +130,11 @@ dst =
 
 此函数根据以下公式将伽马校正的R'G'B'图像转换为Y'U'V'图像，采样为4:2:0：
 
-![](../../figures/zh-cn_formulaimage_0000002549921737.png)
+![亮度 Y′ = 0.299R′ + 0.587G′ + 0.114B′](../../figures/zh-cn_formulaimage_0000002549921737.png)
 
-![](../../figures/zh-cn_formulaimage_0000002550041737.png)
+![蓝色色差 U′ = 0.492(B′ − Y′)](../../figures/zh-cn_formulaimage_0000002550041737.png)
 
-![](../../figures/zh-cn_formulaimage_0000002550041731.png)
+![红色色差 V′ = 0.877(R′ − Y′)](../../figures/zh-cn_formulaimage_0000002550041731.png)
 
 对于范围\[0,255\]内的数字BGR值，Y'在范围\[0, 255\]内变化，U'在范围\[-112, +112\]内变化，V'在范围\[-157, +157\]内变化。为了适应\[0, 255\]的范围，将常量值128添加到计算的U和V值中，然后对V取饱和。
 
@@ -119,9 +147,9 @@ HmppResult HMPPI\_BGRToYUV420\_8u\_AC4P3R\(const uint8\_t \*src, int32\_t srcSte
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
 |src|指向像素顺序数据的源缓冲区的指针。在平面数据的情况下，用于分隔源颜色平面的指针数组。|非空|输入|
-|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
+|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|正整数|输入|
 |dst|指向像素顺序数据的目标缓冲区的指针。在平面数据的情况下，指向分隔目标颜色平面的指针数组。|非空|输出|
-|dstStep|指向目标图像中连续行的起点之间的距离的数组（以字节为单位）。|非负整数|输出|
+|dstStep|按 Y、U、V 顺序给出三个目标平面的行步长，单位为字节。|三个元素均为正整数|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
 
 **返回值**
@@ -141,6 +169,10 @@ HmppResult HMPPI\_BGRToYUV420\_8u\_AC4P3R\(const uint8\_t \*src, int32\_t srcSte
 **示例**
 
 ```c
+// 将 BGR 转换为 YUV420。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 90
 #define DST_BUFFER_SIZE_T 90
 void TestExample()
@@ -157,24 +189,25 @@ void TestExample()
     uint8_t a[DST_BUFFER_SIZE_T], b[DST_BUFFER_SIZE_T], c[DST_BUFFER_SIZE_T];
     uint8_t *dst[3] = {a, b, c};
 
+    // 每行源数据的起点相隔 20 字节。各目标平面的步长为 12 字节，打印时跳过行末填充。
     int32_t srcStep = 20 * sizeof(uint8_t);
     int32_t dstStep[3] = {12 * sizeof(uint8_t),12 * sizeof(uint8_t),12 * sizeof(uint8_t)};
     HmppResult result = HMPPI_BGRToYUV420_8u_AC4P3R(src, srcStep, dst, dstStep, roi);
 
-    printf("result = %d \ndst = ", result);
     if (result != HMPP_STS_NO_ERR) {
         printf("result error: %d\n", result);
+        return;
     }
-    for(int32_t i = 0; i < 3; i++){
-        int32_t dstWidth = dstStep[i] / sizeof(uint8_t);
-        for (int32_t j = 0; j < DST_BUFFER_SIZE_T; j++) {
-            if( j % dstWidth == 0 ){
-                printf("\n");
+    for (int32_t i = 0; i < 3; ++i) {
+        const int32_t width = i == 0 ? roi.width : roi.width / 2;
+        const int32_t height = i == 0 ? roi.height : roi.height / 2;
+        for (int32_t y = 0; y < height; ++y) {
+            for (int32_t x = 0; x < width; ++x) {
+                printf("%3u ", (unsigned)dst[i][y * dstStep[i] + x]);
             }
-            printf("%3d ",dst[i][j]);
+            printf("\n");
         }
     }
-    printf("\n");
 
 }
 
@@ -188,33 +221,17 @@ int main()
 运行结果：
 
 ```text
-result = 0
-dst =
- 24  68  77  41   0   0   0   0 104  17 137 186
- 79  74  27  46   0   0   0   0   0   0   0   0
- 63  16  57  49   0   0   0   0 224  95 137 186
- 24  68  77  41 224  30 227 233 255 255   0   0
- 46  78  61 246   0   0   0   0  88 161 135 186
-255 255   0   0  24   0   0   0   0   0   0   0
-255 255 255 255   0   0   0   0   4   0   0   0
-  0   0   0   0  56 245
-124 123  69 186 255 255   0   0 136  58  69 186
-128 126   0   0  80 162  88 186 255 255   0   0
- 96 125  69 186 255 255   0   0  80  51 137 186
-255 255   0   0   0   0   0   0   0   0   0   0
-224  95 137 186 255 255   0   0  80  51 137 186
-255 255   0   0 221   4  64   0   0   0   0   0
-224   8  70 186 255 255   0   0 224   3  64   0
-  0   0   0   0   0   0
-132 124   0   0   1   0   0   0   1   0   0   0
-131 136   0   0   0   0   0   0   0   0   0   0
-  1   0   0   0 255 255   0   0 104  17 137 186
-255 255   0   0  96  31 227 233 255 255   0   0
-200 214 134 186 255 255   0   0 224 107 137 186
-255 255   0   0   0   0   0   0   0   0   0   0
-144  30 227 233 255 255   0   0  48 138  72 186
-255 255   0   0  28 231
+ 24  68  77  41
+ 79  74  27  46
+ 63  16  57  49
+ 24  68  77  41
+124 123
+128 126
+132 124
+131 136
 ```
+
+输出说明：先打印 4×4 的 Y 平面，再打印各为 2×2 的 U 和 V 平面。只访问转换结果中有效的样本。
 
 ## RGBToYCbCr
 
@@ -222,17 +239,17 @@ dst =
 
 此函数根据以下公式将值在\[0,255\]范围内的伽马校正R'G'B'图像转换为Y'Cb'Cr'图像。
 
-![](../../figures/zh-cn_formulaimage_0000002550041581.png)
+![亮度 Y′ = 0.257R′ + 0.504G′ + 0.098B′ + 16](../../figures/zh-cn_formulaimage_0000002550041581.png)
 
-![](../../figures/zh-cn_formulaimage_0000002518281824.png)
+![色度 Cb′ = −0.148R′ − 0.291G′ + 0.439B′ + 128](../../figures/zh-cn_formulaimage_0000002518281824.png)
 
-![](../../figures/zh-cn_formulaimage_0000002550041569.png)
+![色度 Cr′ = 0.439R′ − 0.368G′ − 0.071B′ + 128](../../figures/zh-cn_formulaimage_0000002550041569.png)
 
 在YCbCr模型中，Y运算后的取值范围是\[16, 235\]，Cb和Cr运算后的取值范围是\[16,240\]。
 
 函数接口声明如下：
 
-- **对像素阶数据的操作：**
+- **对像素顺序数据的操作：**
 
     HmppResult HMPPI\_RGBToYCbCr\_8u\_C3R\(const uint8\_t \*src, int32\_t srcStep, uint8\_t \*dst, int32\_t dstStep, HmppiSize roiSize\);
 
@@ -275,6 +292,10 @@ dst =
 **示例**
 
 ```c
+// 将 RGB 转换为 YCbCr。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 90
 #define DST_BUFFER_SIZE_T 90
 
@@ -290,7 +311,7 @@ void TestExample()
         11, 22, 33, 44, 55, 66, 77, 88, 22, 88, 77, 66, 55, 44, 33
     };
     int32_t srcStep = 20 * sizeof(uint8_t);
-    int32_t dstStep = 15 * sizeof(uint8_t);;
+    int32_t dstStep = 15 * sizeof(uint8_t);
     uint8_t dst[DST_BUFFER_SIZE_T] = {0};
 
     HmppResult result = HMPPI_RGBToYCbCr_8u_C3R(src, srcStep, dst, dstStep, roi);
@@ -334,7 +355,7 @@ dst =
 
 将RGB图像转换为YCbCr图像，采样为4:2:2。
 
-此函数将伽马校正的R'G'B'图像src转换为Y'Cb'Cr'图像dst，采样格式为4:2:2。其中转换公式与函数RGBToYCbCr相同。
+此函数将伽马校正的R'G'B'图像src转换为Y'Cb'Cr'图像dst，采样格式为4:2:2。其中转换公式与函数 [RGBToYCbCr](#rgbtoycbcr)相同。
 
 像素阶图像的转换缓冲区的位深度降低为每像素16位，而源缓冲区的位深度为24位。
 
@@ -378,6 +399,10 @@ dst =
 **示例**
 
 ```c
+// 将 RGB 转换为 YCbCr422。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 90
 #define DST_BUFFER_SIZE_T 90
 
@@ -435,7 +460,7 @@ dst =
 
 ## RGBToYCrCb422
 
-将24位每像素RGB图像转换为16位每像素YCrCb图像。该函数根据与函数RGBToYCbCr相同的公式将伽玛校正的R'G'B'图像转换为Y'Cb'Cr'图像。不同的是，HMPPI\_RGBToYCrCb422对转换图像使用4:2:2采样格式。
+将24位每像素RGB图像转换为16位每像素YCrCb图像。该函数根据与函数 [RGBToYCbCr](#rgbtoycbcr)相同的公式将伽马校正的R'G'B'图像转换为Y'Cb'Cr'图像。不同的是，HMPPI\_RGBToYCrCb422对转换图像使用4:2:2采样格式。
 
 转换后的缓冲区的位深度减少为每像素16位，而源缓冲区的位深度为24位。
 
@@ -476,6 +501,10 @@ dst =
 **示例**
 
 ```c
+// 将 RGB 转换为 YCrCb422。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 90
 #define DST_BUFFER_SIZE_T 90
 
@@ -491,10 +520,10 @@ void TestExample_RGBToYCrCb422()
         11, 22, 33, 44, 55, 66, 77, 88, 22, 88, 77, 66, 55, 44, 33
     };
     int32_t srcStep = 20 * sizeof(uint8_t);
-    int32_t dstStep = 15 * sizeof(uint8_t);;
+    int32_t dstStep = 15 * sizeof(uint8_t);
     uint8_t dst[DST_BUFFER_SIZE_T] = {0};
 
-    HmppResult result = HMPPI_RGBToYCbCr422_8u_C3C2R(src, srcStep, dst, dstStep, roi);
+    HmppResult result = HMPPI_RGBToYCrCb422_8u_C3C2R(src, srcStep, dst, dstStep, roi);
 
     printf("result = %d \ndst = ", result);
     if (result != HMPP_STS_NO_ERR) {
@@ -523,13 +552,15 @@ int main()
 ```text
 result = 0
 dst =
- 33 134  61 122  82 111  84 131   0   0   0   0   0   0   0
- 80 134  74 111  65 126  32 135   0   0   0   0   0   0   0
- 74 119  45 134  43 134  71 122   0   0   0   0   0   0   0
- 33 134  61 122  82 111  84 131   0   0   0   0   0   0   0
+ 33 122  61 134  82 131  84 111   0   0   0   0   0   0   0
+ 80 111  74 134  65 135  32 126   0   0   0   0   0   0   0
+ 74 134  45 119  43 122  71 134   0   0   0   0   0   0   0
+ 33 122  61 134  82 131  84 111   0   0   0   0   0   0   0
   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0
   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0
 ```
+
+输出说明：每行的有效数据按 YCrCb422 的通道顺序排列。示例将目标缓冲区初始化为 0，打印时也会显示行末的填充字节。
 
 ## RGBToYUV
 
@@ -590,10 +621,13 @@ V' = 0.615\*R' - 0.515\*G' - 0.100\*B' = 0.877\*\(R'-Y'\)
 **示例**
 
 ```c
+// 将 RGB 转换为 YUV。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 90
 #define DST_BUFFER_SIZE_T 90
 
-#include "hmpp.h"
 
 void TestExample_RGBToYUV()
 {
@@ -655,11 +689,11 @@ dst =
 
 - **对像素阶数据的操作：**
 
-    HmppResult HMPPI\_RGBToYUV420\_8u\_C3P3R\(const uint8\_t \*src, int32\_t srcStep, uint8\_t \*dst\[3\], int32\_t dstStep, HmppiSize roiSize\);
+    HmppResult HMPPI\_RGBToYUV420\_8u\_C3P3R\(const uint8\_t \*src, int32\_t srcStep, uint8\_t \*dst\[3\], int32\_t dstStep\[3\], HmppiSize roiSize\);
 
 - **对平面数据的操作：**
 
-    HmppResult HMPPI\_RGBToYUV420\_8u\_P3R\(const uint8\_t \*src\[3\], int32\_t srcStep, uint8\_t \*dst\[3\], int32\_t dstStep, HmppiSize roiSize\);
+    HmppResult HMPPI\_RGBToYUV420\_8u\_P3R\(const uint8\_t \*src\[3\], int32\_t srcStep, uint8\_t \*dst\[3\], int32\_t dstStep\[3\], HmppiSize roiSize\);
 
     HmppResult HMPPI\_RGBToYUV420\_8u\_P3\(const uint8\_t \* src\[3\], uint8\_t \* dst\[3\], HmppiSize imgSize\);
 
@@ -672,11 +706,11 @@ dst =
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
 |src|指向像素顺序数据的源缓冲区的指针。在平面数据的情况下，用于分隔源颜色平面的指针数组。|非空|输入|
-|srcStep|源图像中连续行起点之间的距离（以字节为单位）。|非负整数|输入|
+|srcStep|源图像中连续行起点之间的距离（以字节为单位）。|正整数|输入|
 |dst|指向像素顺序数据的目标缓冲区的指针。在平面数据的情况下，指向分隔目标颜色平面的指针数组。|非空|输出|
-|dstStep|指向目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
-|roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|imgSize|源和目标图像的大小（以像素为单位）。|非负整数|输入|
+|dstStep|按 Y、U、V 顺序给出三个目标平面的行步长，单位为字节。|三个元素均为正整数|输入|
+|roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈[2,INT_MAX]，roiSize.height∈[2,INT_MAX]|输入|
+|imgSize|无 ROI 操作中源图像和目标图像的大小（以像素为单位）。|imgSize.width∈[2,INT_MAX]，imgSize.height∈[2,INT_MAX]|输入|
 
 **返回值**
 
@@ -688,12 +722,16 @@ dst =
 |错误码|描述|
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|src或者dst中存在空指针。|
-|HMPP_STS_SIZE_ERR|roiSize或者imgSize的字段为零或负值。|
+|HMPP_STS_SIZE_ERR|roiSize 或 imgSize 的宽度或高度小于 2。|
 |HMPP_STS_STEP_ERR|srcStep或者dstStep中存在零或负值。|
 
 **示例**
 
 ```c
+// 将 RGB 转换为 YUV420。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 90
 #define DST_BUFFER_SIZE_T 90
 void TestExample()
@@ -710,24 +748,25 @@ void TestExample()
     uint8_t a[DST_BUFFER_SIZE_T], b[DST_BUFFER_SIZE_T], c[DST_BUFFER_SIZE_T];
     uint8_t *dst[3] = {a, b, c};
 
+    // 每行源数据的起点相隔 20 字节。各目标平面的步长为 12 字节，打印时跳过行末填充。
     int32_t srcStep = 20 * sizeof(uint8_t);
     int32_t dstStep[3] = {12 * sizeof(uint8_t),12 * sizeof(uint8_t),12 * sizeof(uint8_t)};
     HmppResult result = HMPPI_RGBToYUV420_8u_C3P3R(src, srcStep, dst, dstStep, roi);
 
-    printf("result = %d \ndst = ", result);
     if (result != HMPP_STS_NO_ERR) {
         printf("result error: %d\n", result);
+        return;
     }
-    for(int32_t i = 0; i < 3; i++){
-        int32_t dstWidth = dstStep[i] / sizeof(uint8_t);
-        for (int32_t j = 0; j < DST_BUFFER_SIZE_T; j++) {
-            if( j % dstWidth == 0 ){
-                printf("\n");
+    for (int32_t i = 0; i < 3; ++i) {
+        const int32_t width = i == 0 ? roi.width : roi.width / 2;
+        const int32_t height = i == 0 ? roi.height : roi.height / 2;
+        for (int32_t y = 0; y < height; ++y) {
+            for (int32_t x = 0; x < width; ++x) {
+                printf("%3u ", (unsigned)dst[i][y * dstStep[i] + x]);
             }
-            printf("%3d ",dst[i][j]);
+            printf("\n");
         }
     }
-    printf("\n");
 
 }
 
@@ -742,37 +781,21 @@ int main()
 运行结果：
 
 ```text
-result = 0
-dst =
- 19  52  77  79 251 255   0   0 112  17 254 204
- 74  67  57  18 144  99  21 239 255 255   0   0
- 68  33  30  63 251 255   0   0   0   0  66   0
- 19  52  77  79  16 115 254 204 251 255   0   0
- 16 123 254 204 251 255   0   0   0   0   0   0
-  0   0   0   0   0   0   0   0   0   0   0   0
-  0   0   0   0   0   0   0   0   0   0   0   0
-  0   0   0   0   0   0
-134 118  21 239 255 255   0   0  88  99  21 239
-126 122   0   0 240   2  64   0   0   0   0   0
- 65   5  64   0   0   0   0   0 120  98  21 239
-255 255   0   0 116  98  21 239 255 255   0   0
- 56 245 216   3   0   0   0   0   0 240 253 204
-251 255   0   0 176  98  21 239   0   0   0   0
-  0   0   0   0   0   0   0   0   1   0   0   0
-251 255   0   0   0   0
-112 134 254 204 251 255   0   0 176 101 254 204
-128 125   0   0   1   0   0   0   0   0   0   0
-  0   0   0   0   0   0   0   0  72  99  21 239
-255 255   0   0  88  99  21 239 255 255   0   0
- 46  16 138  52   0   0   0   0  14   0   0   0
-  0   0   0   0  14   0   0   0   0   0   0   0
-  5   0   0   0   0   0   0   0   8 101 254 204
-251 255   0   0   0   0
+ 19  52  77  79
+ 74  67  57  18
+ 68  33  30  63
+ 19  52  77  79
+134 118
+126 122
+112 134
+128 125
 ```
+
+输出说明：先打印 4×4 的 Y 平面，再打印各为 2×2 的 U 和 V 平面。只访问转换结果中有效的样本。
 
 ## RGBToYUV422
 
-此函数将RGB图像转换为YUV422颜色模型，使用4:2:2采样。因为YUV422格式图像采用4:2:2采样，即每2个像素块，采样2次Y，1次U和V。
+此函数将RGB图像转换为YUV422颜色模型，使用4:2:2采样。因为YUV422格式图像采用4:2:2采样，即每2个像素采样2次Y，1次U和V。
 
 函数接口声明如下：
 
@@ -803,7 +826,7 @@ dst =
 |dst|指向像素顺序数据的目标缓冲区的指针。在平面数据的情况下，指向分隔目标颜色平面的指针数组。|非空|输出|
 |dstStep|指向目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|imgSize|源和目标图像的大小（以像素为单位）。|非负整数|输入|
+|imgSize|无 ROI 操作中源图像和目标图像的大小（以像素为单位）。|imgSize.width∈[1,INT_MAX]，imgSize.height∈[1,INT_MAX]|输入|
 
 **返回值**
 
@@ -815,13 +838,17 @@ dst =
 |错误码|描述|
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|src或者dst中存在空指针。|
-|HMPP_STS_SIZE_ERR|roiSize或者imgSize的字段为零或负值。|
+|HMPP_STS_SIZE_ERR|roiSize 或 imgSize 的宽度或高度小于 1。|
 |HMPP_STS_STEP_ERR|srcStep或者dstStep中存在零或负值。|
 |HMPP_STS_NO_ERR|返回值正确，任何其他值表示错误或警告。|
 
 **示例**
 
 ```c
+// 将 RGB 转换为 YUV422。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 180
 #define DST_BUFFER_SIZE_T 120
 void TestExample()
@@ -902,17 +929,17 @@ dst =
 
 将图像模型由YCbCrI格式转换为RGB或者BGR格式。计算公式如下：
 
-![](../../figures/zh-cn_formulaimage_0000002549921355.png)
+![亮度分量去除偏移量，C = Y − 16](../../figures/zh-cn_formulaimage_0000002549921355.png)
 
-![](../../figures/zh-cn_formulaimage_0000002518441508.png)
+![蓝色色差分量去除偏移量，D = Cb − 128](../../figures/zh-cn_formulaimage_0000002518441508.png)
 
-![](../../figures/zh-cn_formulaimage_0000002518281594.png)
+![红色色差分量去除偏移量，E = Cr − 128](../../figures/zh-cn_formulaimage_0000002518281594.png)
 
-![](../../figures/zh-cn_formulaimage_0000002550041375.png)
+![将 298C + 408E + 128 右移 8 位并限幅得到红色分量](../../figures/zh-cn_formulaimage_0000002550041375.png)
 
-![](../../figures/zh-cn_formulaimage_0000002518281612.png)
+![将 298C − 100D − 208E + 128 右移 8 位并限幅得到绿色分量](../../figures/zh-cn_formulaimage_0000002518281612.png)
 
-![](../../figures/zh-cn_formulaimage_0000002550041369.png)，其中clamp表示限定值在\[0, 255\]。
+![由亮度差 C 与蓝色色差 D 加权并舍入，右移 8 位后限幅得到蓝色分量](../../figures/zh-cn_formulaimage_0000002550041369.png)，其中clamp表示限定值在\[0, 255\]。
 
 函数接口声明如下：
 
@@ -949,6 +976,10 @@ dst =
 **示例**
 
 ```c
+// 将 YCbCrI420 转换为 RGB24。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 6
 #define DST_BUFFER_SIZE_T 12
 
@@ -963,6 +994,11 @@ int YcbcrToRgbExample(){
     }
     return 0;
 }
+
+int main(void)
+{
+    return YcbcrToRgbExample();
+}
 ```
 
 运行结果：
@@ -976,9 +1012,9 @@ dst = 0   24   0   199   255   255   0   30   0   0   64   9
 
 将YCbCr图像转换为BGR颜色模型。
 
-此函数根据与函数YCbCrToRGB相同的公式，将Y'Cb'Cr'图像转换为24位伽马校正的B'G'R'图像。输出B'G'R'值饱和到范围\[0, 255\]。
+此函数根据与函数 [YCbCrToRGB](#ycbcrtorgb)相同的公式，将Y'Cb'Cr'图像转换为24位伽马校正的B'G'R'图像。输出B'G'R'值饱和到范围\[0, 255\]。
 
-第四个通道是通过将通道值设置为常量值aval来创建的。
+第四个通道是通过将通道值设置为常量值aVal来创建的。
 
 函数接口声明如下：
 
@@ -1014,6 +1050,10 @@ HmppResult HMPPI\_YCbCrToBGR\_8u\_P3C4R\(const uint8\_t \*src\[3\], int32\_t src
 **示例**
 
 ```c
+// 将 YCbCr 转换为 BGR。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 90
 #define DST_BUFFER_SIZE_T 90
 
@@ -1092,13 +1132,13 @@ dst =
 
 将YCbCr图像转换为BGR\(ITU-R BT.709 CSC\)颜色模型。
 
-该函数将平面Y'Cb'Cr'图像转换为符合ITU-R BT.709建议【ITU709】的数字分量视频信号的三通道或四通道伽马校正B'G'R'图像用于计算机系统考虑\(CSC\)。根据以下公式【Jack01】进行转换：
+该函数将平面 Y'Cb'Cr' 图像转换为三通道或四通道的 B'G'R' 图像，适用于计算机系统中的颜色空间转换（CSC）。转换采用 ITU-R BT.709【ITU709】规定的颜色表示，计算公式见【Jack01】。
 
-![](../../figures/zh-cn_formulaimage_0000002549921601.png)
+![红色分量 R′ = 1.164(Y′ − 16) + 1.793(Cr′ − 128)](../../figures/zh-cn_formulaimage_0000002549921601.png)
 
-![](../../figures/zh-cn_formulaimage_0000002518441740.png)
+![绿色分量 G′ = 1.164(Y′ − 16) − 0.534(Cr′ − 128) − 0.213(Cb′ − 128)](../../figures/zh-cn_formulaimage_0000002518441740.png)
 
-![](../../figures/zh-cn_formulaimage_0000002518441752.png)
+![蓝色分量 B′ = 1.164(Y′ − 16) + 2.115(Cb′ − 128)](../../figures/zh-cn_formulaimage_0000002518441752.png)
 
 输出R'G'B'值饱和到范围\[0, 255\]。
 
@@ -1138,6 +1178,10 @@ HmppResult HMPPI\_YCbCrToBGR\_709CSC\_8u\_P3C4R\(const uint8\_t \*src\[3\], int3
 **示例**
 
 ```c
+// 将 YCbCr 转换为 BGR（BT.709）。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 90
 #define DST_BUFFER_SIZE_T 90
 
@@ -1273,6 +1317,10 @@ B' = 1.164\*\(Y' - 16\) + 2.017\*\(Cb' - 128\)
 **示例**
 
 ```c
+// 将 YCbCr 转换为 RGB。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 90
 #define DST_BUFFER_SIZE_T 90
 
@@ -1329,7 +1377,7 @@ dst =
 
 ## YCbCr422ToRGB
 
-此函数将YCbC422图像转换为RGB颜色模型，使用4:2:2采样。因为YCbC422格式图像采用4:2:2采样，即每2个像素块，采样2次Y，1次Cb和Cr。
+将 YCbCr422 图像转换为 RGB 图像。输入采用 4:2:2 采样，每两个水平相邻的像素有两个 Y 样本，共用一个 Cb 样本和一个 Cr 样本。
 
 函数接口声明如下：
 
@@ -1356,7 +1404,7 @@ dst =
 |dst|指向像素顺序数据的目标缓冲区的指针。在平面数据的情况下，指向分隔目标颜色平面的指针数组。|非空|输出|
 |dstStep|指向目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|aval|常量值，用来填充第四通道。|无|输入|
+|aval|常量值，用来填充第四通道。|[0, 255]|输入|
 
 **返回值**
 
@@ -1375,6 +1423,10 @@ dst =
 **示例**
 
 ```c
+// 将 YCbCr422 转换为 RGB。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 90
 #define DST_BUFFER_SIZE_T 120
 void TestExample()
@@ -1462,7 +1514,6 @@ HmppResult HMPPI\_YUV420ToBGR\_8u\_P3C3R\(const uint8\_t\* src\[3\], int srcStep
 |dst|指向目的图像感兴趣区域的指针。该数组存储指向目标平面图像的颜色平面的指针。|非空|输出|
 |dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|imgSize|对于无ROI的操作，源图像和目标图像的大小。|非负整数|输入|
 
 **返回值**
 
@@ -1480,6 +1531,10 @@ HmppResult HMPPI\_YUV420ToBGR\_8u\_P3C3R\(const uint8\_t\* src\[3\], int srcStep
 **示例**
 
 ```c
+// 将 YUV420 转换为 BGR。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 90
 #define DST_BUFFER_SIZE_T 90
 
@@ -1590,6 +1645,7 @@ B' = Y' + 2.032\*U'
 |dst|指向目的图像感兴趣区域的指针。该数组存储指向目标平面图像的颜色平面的指针。|非空|输出|
 |dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
+|aval|仅 C3C4R 接口使用。写入目标图像第四通道的常量值。|[0, 255]|输入|
 
 **返回值**
 
@@ -1608,6 +1664,10 @@ B' = Y' + 2.032\*U'
 **示例**
 
 ```c
+// 将 YUV 转换为 RGB。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 90
 #define DST_BUFFER_SIZE_T 90
 
@@ -1694,8 +1754,8 @@ HmppResult HMPPI\_YUV420ToRGB\_8u\_P3\(const uint8\_t \* src\[3\], uint8\_t \* d
 |srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
 |dst|指向目的图像感兴趣区域的指针。该数组存储指向目标平面图像的颜色平面的指针。|非空|输出|
 |dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
-|roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|imgSize|对于无ROI的操作，源图像和目标图像的大小。|非负整数|输入|
+|roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈[2,INT_MAX]，roiSize.height∈[2,INT_MAX]|输入|
+|imgSize|无 ROI 操作中源图像和目标图像的大小（以像素为单位）。|imgSize.width∈[2,INT_MAX]，imgSize.height∈[2,INT_MAX]|输入|
 
 **返回值**
 
@@ -1707,12 +1767,16 @@ HmppResult HMPPI\_YUV420ToRGB\_8u\_P3\(const uint8\_t \* src\[3\], uint8\_t \* d
 |错误码|描述|
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|src中存在空指针。|
-|HMPP_STS_SIZE_ERR|roiSize的字段为零或负值。|
+|HMPP_STS_SIZE_ERR|roiSize 或 imgSize 的宽度或高度小于 2。|
 |HMPP_STS_STEP_ERR|srcStep中存在零或负值。|
 
 **示例**
 
 ```c
+// 将 YUV420 转换为 RGB。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 90
 #define DST_BUFFER_SIZE_T 90
 
@@ -1821,7 +1885,7 @@ dst =
 |dst|指向像素顺序数据的目标缓冲区的指针。在平面数据的情况下，指向分隔目标颜色平面的指针数组。|非空|输出|
 |dstStep|指向目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|imgSize|源和目标图像的大小（以像素为单位）。|imgSize.width∈(0,INT_MAX]，imgSize.height∈(0,INT_MAX]|输入|
+|imgSize|无 ROI 操作中源图像和目标图像的大小（以像素为单位）。|imgSize.width∈[1,INT_MAX]，imgSize.height∈[1,INT_MAX]|输入|
 
 **返回值**
 
@@ -1833,13 +1897,17 @@ dst =
 |错误码|描述|
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|src或者dst中存在空指针。|
-|HMPP_STS_SIZE_ERR|roiSize的字段为零或负值。|
+|HMPP_STS_SIZE_ERR|roiSize 或 imgSize 的宽度或高度小于 1。|
 |HMPP_STS_STEP_ERR|srcStep或者dstStep中存在零或负值。|
 |HMPP_STS_NO_ERR|返回值正确，任何其他值表示错误或警告。|
 
 **示例**
 
 ```c
+// 将 YUV422 转换为 RGB。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 96
 #define DST_BUFFER_SIZE_T 144
 void TestExample()
@@ -1903,11 +1971,11 @@ dst =
 
 此类函数依据以下公式进行颜色转换：
 
-![](../../figures/zh-cn_formulaimage_0000002518441592.png)
+![红色分量 R′ = 1.164(Y′ − 16) + 1.596(Cr′ − 128)](../../figures/zh-cn_formulaimage_0000002518441592.png)
 
-![](../../figures/zh-cn_formulaimage_0000002550041451.png)
+![绿色分量 G′ = 1.164(Y′ − 16) − 0.813(Cr′ − 128) − 0.392(Cb′ − 128)](../../figures/zh-cn_formulaimage_0000002550041451.png)
 
-![](../../figures/zh-cn_formulaimage_0000002518441600.png)
+![蓝色分量 B′ = 1.164(Y′ − 16) + 2.017(Cb′ − 128)](../../figures/zh-cn_formulaimage_0000002518441600.png)
 
 函数的接口声明如下：
 
@@ -1943,6 +2011,10 @@ HmppResult HMPPI\_CbYCr422ToRGB\_8u\_C2C3R\(const uint8\_t\* src, int32\_t srcSt
 **示例**
 
 ```c
+// 将 CbYCr422 转换为 RGB。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 96
 #define DST_BUFFER_SIZE_T 144
 void TestExample()
@@ -2007,11 +2079,11 @@ dst =
 
 此类函数依据以下公式进行颜色转换：
 
-![](../../figures/zh-cn_formulaimage_0000002549921533.png)
+![亮度 Y′ = 0.257R′ + 0.504G′ + 0.098B′ + 16](../../figures/zh-cn_formulaimage_0000002549921533.png)
 
-![](../../figures/zh-cn_formulaimage_0000002550041519.png)
+![色度 Cb′ = −0.148R′ − 0.291G′ + 0.439B′ + 128](../../figures/zh-cn_formulaimage_0000002550041519.png)
 
-![](../../figures/zh-cn_formulaimage_0000002518441668.png)
+![色度 Cr′ = 0.439R′ − 0.368G′ − 0.071B′ + 128](../../figures/zh-cn_formulaimage_0000002518441668.png)
 
 函数的接口声明如下：
 
@@ -2049,6 +2121,10 @@ HmppResult HMPPI\_RGBToCbYCr422Gamma\_8u\_C3C2R\(const uint8\_t\* src, int32\_t 
 **示例**
 
 ```c
+// 将 RGB 转换为 CbYCr422。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 128
 #define DST_BUFFER_SIZE_T 60
 void TestExample()
@@ -2111,7 +2187,7 @@ dst =
 
 此类函数依据以下公式进行颜色转换：
 
-![](../../figures/zh-cn_formulaimage_0000002549921705.png)
+![灰度值直接取亮度分量 Y′](../../figures/zh-cn_formulaimage_0000002549921705.png)
 
 函数的接口声明如下：
 
@@ -2147,6 +2223,10 @@ HmppResult HMPPI\_YCbCr422ToGray\_8u\_C2C1R\(const uint8\_t\* src, int32\_t srcS
 **示例**
 
 ```c
+// 将 YCbCr422 转换为 Gray。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 128
 #define DST_BUFFER_SIZE_T 60
 void TestExample()
@@ -2211,11 +2291,11 @@ dst =
 
 此类函数依据以下公式进行颜色转换：
 
-![](../../figures/zh-cn_formulaimage_0000002518281760.png)
+![蓝色分量 B′ = 1.164(Y′ − 16) + 2.017(Cb′ − 128)](../../figures/zh-cn_formulaimage_0000002518281760.png)
 
-![](../../figures/zh-cn_formulaimage_0000002518441656.png)
+![绿色分量 G′ = 1.164(Y′ − 16) − 0.813(Cr′ − 128) − 0.392(Cb′ − 128)](../../figures/zh-cn_formulaimage_0000002518441656.png)
 
-![](../../figures/zh-cn_formulaimage_0000002549921505.png)
+![红色分量 R′ = 1.164(Y′ − 16) + 1.596(Cr′ − 128)](../../figures/zh-cn_formulaimage_0000002549921505.png)
 
 函数的接口声明如下：
 
@@ -2225,7 +2305,7 @@ dst =
 
     HmppResult HMPPI\_YCbCr422ToBGR\_8u\_C2C4R\(const uint8\_t\* src, int32\_t srcStep, uint8\_t \*dst, int32\_t dstStep, HmppiSize roiSize, uint8\_t aVal\)
 
-- **从平面阶数据到像素阶数据的转换：**
+- **从平面数据到像素阶数据的转换：**
 
     HmppResult HMPPI\_YCbCr422ToBGR\_8u\_P3C3R\(const uint8\_t\* src\[0x3\], int32\_t srcStep\[0x3\], uint8\_t \*dst, int32\_t dstStep, HmppiSize roiSize\)
 
@@ -2257,6 +2337,10 @@ dst =
 **示例**
 
 ```c
+// 将 YCbCr422 转换为 BGR。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 48
 #define DST_BUFFER_SIZE_T 60
 void TestExample()
@@ -2328,11 +2412,11 @@ dst =
 
 此类函数依据以下公式进行颜色转换：
 
-![](../../figures/zh-cn_formulaimage_0000002518281908.png)
+![亮度 Y′ = 0.257R′ + 0.504G′ + 0.098B′ + 16](../../figures/zh-cn_formulaimage_0000002518281908.png)
 
-![](../../figures/zh-cn_formulaimage_0000002518281914.png)
+![色度 Cb′ = −0.148R′ − 0.291G′ + 0.439B′ + 128](../../figures/zh-cn_formulaimage_0000002518281914.png)
 
-![](../../figures/zh-cn_formulaimage_0000002518281912.png)
+![色度 Cr′ = 0.439R′ − 0.368G′ − 0.071B′ + 128](../../figures/zh-cn_formulaimage_0000002518281912.png)
 
 函数的接口声明如下：
 
@@ -2370,6 +2454,10 @@ HmppResult HMPPI\_BGRToYCbCr422\_8u\_C3C2R\(const uint8\_t\* src, int32\_t srcSt
 **示例**
 
 ```c
+// 将 BGR 转换为 YCbCr422。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 64
 #define DST_BUFFER_SIZE_T 60
 void TestExample()
@@ -2426,11 +2514,11 @@ dst =
 
 此类函数依据以下公式进行颜色转换：
 
-![](../../figures/zh-cn_formulaimage_0000002518441866.png)
+![蓝色分量 B′ = 1.164(Y′ − 16) + 2.017(Cb′ − 128)](../../figures/zh-cn_formulaimage_0000002518441866.png)
 
-![](../../figures/zh-cn_formulaimage_0000002518281968.png)
+![绿色分量 G′ = 1.164(Y′ − 16) − 0.813(Cr′ − 128) − 0.392(Cb′ − 128)](../../figures/zh-cn_formulaimage_0000002518281968.png)
 
-![](../../figures/zh-cn_formulaimage_0000002549921721.png)
+![红色分量 R′ = 1.164(Y′ − 16) + 1.596(Cr′ − 128)](../../figures/zh-cn_formulaimage_0000002549921721.png)
 
 函数的接口声明如下：
 
@@ -2470,6 +2558,10 @@ HmppResult HMPPI\_YCrCb422ToBGR\_8u\_C2C4R\(const uint8\_t\* src, int32\_t srcSt
 **示例**
 
 ```c
+// 将 YCrCb422 转换为 BGR。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 64
 #define DST_BUFFER_SIZE_T 64
 void TestExample()
@@ -2527,11 +2619,11 @@ dst =
 
 此类函数依据以下公式进行颜色转换：
 
-![](../../figures/zh-cn_formulaimage_0000002518441760.png)
+![红色分量 R′ = 1.164(Y′ − 16) + 1.596(Cr′ − 128)](../../figures/zh-cn_formulaimage_0000002518441760.png)
 
-![](../../figures/zh-cn_formulaimage_0000002518441764.png)
+![绿色分量 G′ = 1.164(Y′ − 16) − 0.813(Cr′ − 128) − 0.392(Cb′ − 128)](../../figures/zh-cn_formulaimage_0000002518441764.png)
 
-![](../../figures/zh-cn_formulaimage_0000002549921609.png)
+![蓝色分量 B′ = 1.164(Y′ − 16) + 2.017(Cb′ − 128)](../../figures/zh-cn_formulaimage_0000002549921609.png)
 
 函数的接口声明如下：
 
@@ -2575,6 +2667,10 @@ dst =
 **示例**
 
 ```c
+// 将 YCrCb422 转换为 RGB。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 64
 #define DST_BUFFER_SIZE_T 64
 void TestExample()
@@ -2630,7 +2726,7 @@ dst =
 
 此类函数将RGB图像转换为灰度图像，并依据以下公式进行颜色转换：
 
-![](../../figures/zh-cn_formulaimage_0000002549921369.png)
+![亮度 Y′ = 0.299R′ + 0.587G′ + 0.114B′](../../figures/zh-cn_formulaimage_0000002549921369.png)
 
 函数的接口声明如下：
 
@@ -2681,6 +2777,10 @@ HmppResult HMPPI\_RGBToGray\_32f\_AC4C1R\(const float\* src, int32\_t srcStep, f
 **示例**
 
 ```c
+// 将 RGB 转换为 Gray。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 64
 #define DST_BUFFER_SIZE_T 32
 void TestExample()
@@ -2737,11 +2837,11 @@ dst =
 
 此类函数将灰度图像转换为RGB图像，并依据以下公式进行颜色转换：
 
-![](../../figures/zh-cn_formulaimage_0000002518281636.png)
+![红色分量 R′ 等于输入灰度值](../../figures/zh-cn_formulaimage_0000002518281636.png)
 
-![](../../figures/zh-cn_formulaimage_0000002518441548.png)
+![绿色分量 G′ 等于输入灰度值](../../figures/zh-cn_formulaimage_0000002518441548.png)
 
-![](../../figures/zh-cn_formulaimage_0000002518441532.png)
+![蓝色分量 B′ 等于输入灰度值](../../figures/zh-cn_formulaimage_0000002518441532.png)
 
 函数的接口声明如下：
 
@@ -2789,6 +2889,10 @@ HmppResult HMPPI\_GrayToRGB\_32f\_C1C4R\(const float\* src, int32\_t srcStep, fl
 **示例**
 
 ```c
+// 将 Gray 转换为 RGB。步长按字节计，行末填充不属于有效像素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 32
 #define DST_BUFFER_SIZE_T 84
 void TestExample()
@@ -2840,3 +2944,9 @@ dst =
     0     0     0     0     0     0     0     0     0     0     0     0     0     0 
     0     0     0     0     0     0     0     0     0     0     0     0     0     0
 ```
+
+## 修订记录
+
+| 文档版本 | 发布日期 | 修改说明 |
+| --- | --- | --- |
+| 01 | 2026-12-30 | 第一次正式发布。 |

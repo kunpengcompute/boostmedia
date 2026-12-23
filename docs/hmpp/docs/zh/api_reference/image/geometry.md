@@ -39,14 +39,16 @@ HmppResult HMPPI_Transpose_32f_C1R(const float \*pSrc, int srcStep, float \*pDst
 **示例**
 
 ```c
-#include "hmppi.h"
+// 对整数图像进行转置。
 #include <stdint.h>
 #include <stdio.h>
+#include "hmpp.h"
 
 int main(void)
 {
     int32_t src[6] = {10, 20, 30, 40, 50, 60};
     int32_t dst[6] = {0};
+    // 源图像每行 3 个元素、共 2 行。转置后每行 2 个元素，行步长按字节计算。
     HmppResult ret = HMPPI_Transpose_32s_C1R(src, 3 * (int)sizeof(int32_t), dst, 2 * (int)sizeof(int32_t), (HmppiSize){3, 2});
     printf("ret=%d\n", ret);
     for (int i = 0; i < 6; ++i) {
@@ -69,13 +71,13 @@ ret=0
 对二维图像做快速傅里叶变换。
 
 >![](../../public_sys-resources/icon-note.gif) **说明：** 
->调用该接口计算FFT之前，必须调用HMPPS\_FFTCToCInit接口初始化HmppsFFTPolicy规范结构。
+>调用该接口计算FFT之前，必须调用HMPPI\_FFTCToCInit\_32fc接口初始化HmppsFFTPolicy规范结构。
 
 - 初始化函数
 
     HmppResult HMPPI\_FFTCToCInit\_32fc\(int32\_t powerX, int32\_t powerY, int32\_t direction, int32\_t flag, HmppsFFTPolicy\_32fc \*\*policyX, HmppsFFTPolicy\_32fc \*\*policyY\);
 
-    其中policyX，policyY需要调用HMPPS\_FFTCToCInit\_32fc做初始化。
+    其中policyX、policyY需要调用HMPPI\_FFTCToCInit\_32fc做初始化。
 
 - 主函数
 
@@ -89,13 +91,13 @@ ret=0
 
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
-|powerX|图像X轴方向的信号长度, FFT序列输入信号长度为![](../../figures/zh-cn_formulaimage_0000002549921763.png)。|[0, 27]|输入|
-|powerY|图像Y轴方向的信号长度, FFT序列输入信号长度为![](../../figures/zh-cn_formulaimage_0000002550041759.png)。|[0, 27]|输入|
-|direction|direction=1表示FFT正变换。direction=-1表示FFT逆变换。用于CToC模式。|±1|输入|
-|flag|结果正规化模式。|HMPP_FFT_DIV_FWD_BY_N：正向变换，1/N正规化模式。HMPP_FFT_DIV_BWD_BY_N：反向变换，1/N正规化模式。HMPP_FFT_DIV_BY_SQRTN：正向或反向变换，1/N1/2正规化模式。HMPP_FFT_NODIV_BY_ANY：正向或反向变换，不做特殊处理。|输入|
-|policyX（init函数中）|双重指针，指向X轴方向的HmppsFFTPolicy结构体，结构体内包含FFT计算需要的一些信息和缓存块的首地址。|非空|输出|
+|powerX|图像X轴方向的信号长度，FFT序列输入信号长度为![X 方向的 FFT 长度为 2 的 powerX 次方](../../figures/zh-cn_formulaimage_0000002549921763.png)。|[0，27]|输入|
+|powerY|图像Y轴方向的信号长度，FFT序列输入信号长度为![Y 方向的 FFT 长度为 2 的 powerY 次方](../../figures/zh-cn_formulaimage_0000002550041759.png)。|[0，27]|输入|
+|direction|direction=1表示FFT正变换。direction=-1表示FFT逆变换。用于复数输入、复数输出（CToC）模式。|±1|输入|
+|flag|结果正规化模式。|HMPP_FFT_DIV_FWD_BY_N：正向变换，1/N正规化模式。HMPP_FFT_DIV_BWD_BY_N：反向变换，1/N正规化模式。HMPP_FFT_DIV_BY_SQRTN：正向或反向变换，1/N^(1/2)正规化模式。HMPP_FFT_NODIV_BY_ANY：正向或反向变换，不做特殊处理。|输入|
+|policyX（Init函数中）|双重指针，指向X轴方向的HmppsFFTPolicy结构体，结构体内包含FFT计算需要的一些信息和缓存块的首地址。|非空|输出|
 |policyY（init函数中）|双重指针，指向Y轴方向的HmppsFFTPolicy结构体，结构体内包含FFT计算需要的一些信息和缓存块的首地址。|非空|输出|
-|policy（主函数和release函数）|指针，指向HmppsFFTPolicy结构体。|非空|输入|
+|policyX、policyY（主函数和Release函数）|指针，指向HmppsFFTPolicy结构体。|非空|输入|
 |src|指向源图像感兴趣区域的指针。|非空|输入|
 |dst|指向目标图像感兴趣区域的指针。|非空|输入/输出|
 |srcStep|源图像中连续行起点之间的距离（以字节为单位）。|非负整数|输入|
@@ -117,15 +119,16 @@ ret=0
 
 >![](../../public_sys-resources/icon-note.gif) **说明：** 
 >
->- HmppsFFTPolicy结构体初始化需在Init函数中进行申请的，用户无法自己进行该结构体申请定义。
+>- 由配套的初始化接口分配两个维度的 FFT 策略，使用后调用释放接口。
 
 **示例**
 
 ```c
+// 对二维复数图像做正向快速傅里叶变换。
+#include <stdint.h>
 #include <stdio.h>
+#include "hmpp.h"
 #include <math.h>
-#include "hmppi.h"
-#include "hmpp_type.h"
 #define PI 3.14159265358979323846
 void FFTCToC_Example()
 {
@@ -141,17 +144,18 @@ void FFTCToC_Example()
     HmppsFFTPolicy_32fc *policyY = NULL;
     int srcStep = 8 * sizeof(Hmpp32fc);
     int dstStep = 8 * sizeof(Hmpp32fc);
+    // 两个维度的阶数均为 3，得到 8×8 点变换。方向 1 表示正变换。
     result = HMPPI_FFTCToCInit_32fc(3, 3, 1, HMPP_FFT_NODIV_BY_ANY, &policyX, &policyY);// 正向FFT
     if (result != HMPP_STS_NO_ERR) {
         printf("Create Policy Error!\n");
         return;
     }
     result = HMPPI_FFTCToC_32fc_C1R(src, srcStep, dst, dstStep, policyX, policyY);
+    HMPPI_FFTCToCRelease_32fc(policyX, policyY);
     if (result != HMPP_STS_NO_ERR) {
         printf("FFT Error!\n");
         return;
     }
-    HMPPI_FFTCToCRelease_32fc(policyX, policyY);
     printf("dstRe =");
     for (int32_t i = 0; i < 8; i++) {
         for (int j = 0; j < 8; j++) {
@@ -159,7 +163,7 @@ void FFTCToC_Example()
         }
     }
     printf("\ndstIm =");
-    for (int32_t i = 0; i < 64; i++) {
+    for (int32_t i = 0; i < 8; i++) {
         for (int j = 0; j < 8; j++) {
             printf("    %e", dst[i * 8 + j].im);
         }
@@ -176,7 +180,7 @@ int main() {
 
 ```text
 dstRe =    -1.959435e-15    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    -2.771059e-15    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    3.200000e+01    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    2.771059e-15    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    1.959435e-15    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    2.771059e-15    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    3.200000e+01    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    -2.771059e-15    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00
-dstIm =    6.400000e+01    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    -7.837740e-15    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    7.837740e-15    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    1.000000e+00    0.000000e+00    8.968310e-44    2.242078e-44    1.121039e-44    1.121039e-44    9.183409e-41    9.183409e-41    0.000000e+00    0.000000e+00    1.401298e-45    9.183409e-41    9.183409e-41    0.000000e+00    0.000000e+00    0.000000e+00    9.183409e-41    0.000000e+00    9.183409e-41    0.000000e+00    0.000000e+00    0.000000e+00    9.183409e-41    -1.973691e+26    9.183409e-41    -1.973691e+26    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    9.183409e-41    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    -1.456977e-27    9.183409e-41    9.183409e-41    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    9.183409e-41    0.000000e+00    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    9.183409e-41    0.000000e+00    0.000000e+00    9.183409e-41    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    9.183409e-41    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    9.183409e-41    0.000000e+00    0.000000e+00    0.000000e+00    9.183409e-41    0.000000e+00    9.183409e-41    0.000000e+00    0.000000e+00    -1.456977e-27    -1.979496e+26    4.794963e-39    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00
+dstIm =    6.400000e+01    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    -7.837740e-15    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    7.837740e-15    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00    0.000000e+00
 ```
 
 ## ResizeLinear
@@ -197,23 +201,23 @@ dstIm =    6.400000e+01    0.000000e+00    0.000000e+00    0.000000e+00    0.000
 
     HmppResult HMPPI\_ResizeLinearInit\_8u\(HmppiSize srcSize, HmppiSize dstSize, HmppiResizePolicy\_32f\*\* policy\);
 
-    HmppResult HMPPI_ResizeLinearInit_16s(HmppiSize srcSize, HmppiSize dstSize, HmppiResizePolicy_32f* pSpec);
+    HmppResult HMPPI_ResizeLinearInit_16s(HmppiSize srcSize, HmppiSize dstSize, HmppiResizePolicy_32f** pSpec);
 
     HmppResult HMPPI\_ResizeLinearInit\_32f\(HmppiSize srcSize, HmppiSize dstSize, HmppiResizePolicy\_32f\*\* pSpec\);
 
 - **主函数：**
 
-    HmppResult HMPPI\_ResizeLinear\_8u\_C3R\(const uint8\_t \*src, int32\_t srcStep, uint8\_t \*dst, int32\_t dstStep, HmppiPoint dstOffset, HmppiSize dstSize, HmppiBorderType border, const uint8\_t \*borderValue, const HmppResizePolicy\_32f \*policy\);
+    HmppResult HMPPI\_ResizeLinear\_8u\_C3R\(const uint8\_t \*src, int32\_t srcStep, uint8\_t \*dst, int32\_t dstStep, HmppiPoint dstOffset, HmppiSize dstSize, HmppiBorderType border, const uint8\_t \*borderValue, const HmppiResizePolicy\_32f \*policy\);
 
-    HmppResult HMPPI\_ResizeLinear\_8u\_C4R\(const uint8\_t \*src, int32\_t srcStep, uint8\_t \*dst, int32\_t dstStep, HmppiPoint dstOffset, HmppiSize dstSize, HmppiBorderType border, const uint8\_t \*borderValue, const HmppResizePolicy\_32f \*policy\);
+    HmppResult HMPPI\_ResizeLinear\_8u\_C4R\(const uint8\_t \*src, int32\_t srcStep, uint8\_t \*dst, int32\_t dstStep, HmppiPoint dstOffset, HmppiSize dstSize, HmppiBorderType border, const uint8\_t \*borderValue, const HmppiResizePolicy\_32f \*policy\);
 
-    HmppResult HMPPI_ResizeLinear_16s_C1R(const int16_t*pSrc, HMPP32S srcStep, int16_t* pDst, HMPP32S dstStep, HmppiPoint dstOffset, HmppiSize dstSize, HmppiBorderType border, const int16_t*pBorderValue, const HmppiResizePolicy_32f* pSpec);
+    HmppResult HMPPI_ResizeLinear_16s_C1R(const int16_t*pSrc, int32_t srcStep, int16_t* pDst, int32_t dstStep, HmppiPoint dstOffset, HmppiSize dstSize, HmppiBorderType border, const int16_t*pBorderValue, const HmppiResizePolicy_32f* pSpec);
 
     HmppResult HMPPI\_ResizeLinear\_32f\_C1R\(const float\* pSrc, int32\_t srcStep, float\* pDst, int32\_t dstStep, HmppiPoint dstOffset, HmppiSize dstSize, HmppiBorderType border, const float\* pBorderValue, const HmppiResizePolicy\_32f\* pSpec\);
 
 - **释放函数：**
 
-    HmppResult HMPPI\_ResizeLinearRelease\_8u\(HmppResizePolicy\_32f \*policy\);
+    HmppResult HMPPI\_ResizeLinearRelease\_8u\(HmppiResizePolicy\_32f \*policy\);
 
     HmppResult HMPPI\_ResizeLinearRelease\_32f\(HmppiResizePolicy\_32f \*policy\);
 
@@ -223,12 +227,12 @@ dstIm =    6.400000e+01    0.000000e+00    0.000000e+00    0.000000e+00    0.000
 |--|--|--|--|
 |src/pSrc|指向源图像感兴趣区域的指针。|非空|输入|
 |srcStep|源图像中连续行起点之间的距离（以字节为单位）。|非负整数|输入|
-|srcSize|源图像块的大小。|正整数|输入|
-|dst/pDst|指向目标图像感兴趣区域的指针。|非空|输入、输出|
+|srcSize|源图像块的大小。|8u 和 16s 的宽、高均至少为 2，32f 的宽、高均至少为 4|输入|
+|dst/pDst|指向目标图像感兴趣区域的指针。|非空|输入/输出|
 |dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
 |dstOffset|目标图像块的偏移值。|非负整数|输入|
 |dstSize|目标图像块的大小。|正整数|输入|
-|border|边界取值算法。|HMPPI_ResizeLinear_8u_*目前支持如下算法：HMPPI_BORDER_REPL、HMPPI_BORDER_IN_MEM、HMPPI_BORDER_REPL | HMPPI_BORDER_IN_MEM_BOTTOM、HMPPI_BORDER_REPL | HMPPI_BORDER_IN_MEM_TOP、HMPPI_BORDER_REPL | HMPPI_BORDER_IN_MEM_LEFT、HMPPI_BORDER_REPL | HMPPI_BORDER_IN_MEM_RIGHT、HMPPI_BORDER_REPL | HMPPI_BORDER_IN_MEM_RIGHT | HMPPI_BORDER_IN_MEM_BOTTOM、HMPPI_BORDER_REPL | HMPPI_BORDER_IN_MEM_RIGHT | HMPPI_BORDER_IN_MEM_TOP、HMPPI_BORDER_REPL | HMPPI_BORDER_IN_MEM_LEFT | HMPPI_BORDER_IN_MEM_BOTTOM、HMPPI_BORDER_REPL | HMPPI_BORDER_IN_MEM_LEFT | HMPPI_BORDER_IN_MEM_TOP、HMPPI_BORDER_REPL | HMPPI_BORDER_IN_MEM_RIGHT | HMPPI_BORDER_IN_MEM_BOTTOM | HMPPI_BORDER_IN_MEM_LEFT、HMPPI_BORDER_REPL | HMPPI_BORDER_IN_MEM_RIGHT | HMPPI_BORDER_IN_MEM_TOP | HMPPI_BORDER_IN_MEM_BOTTOM、HMPPI_BORDER_REPL | HMPPI_BORDER_IN_MEM_LEFT | HMPPI_BORDER_IN_MEM_BOTTOM | HMPPI_BORDER_IN_MEM_TOP、HMPPI_BORDER_REPL | HMPPI_BORDER_IN_MEM_LEFT | HMPPI_BORDER_IN_MEM_TOP | HMPPI_BORDER_IN_MEM_RIGHT | HMPPI_BORDER_IN_MEM，HMPPI_ResizeLinear_32f_C1R目前支持以下算法：HMPPI_BORDER_REPLH、MPPI_BORDER_IN_MEM、HMPPI_BORDER_MIRROR、HMPPI_BORDER_MIRROR_R|输入|
+|border|选择边界像素的来源。|8u 接口可复制边缘像素（HMPPI_BORDER_REPL）或使用已在内存中的邻域（HMPPI_BORDER_IN_MEM）。部分方向已有邻域时，可将 REPL 与对应方向的标志按位或，例如 HMPPI_BORDER_REPL \| HMPPI_BORDER_IN_MEM_TOP。16s_C1R 和 32f_C1R 还支持两种镜像模式 HMPPI_BORDER_MIRROR 和 HMPPI_BORDER_MIRROR_R。详见[边界填充说明](../common.md#枚举类型)。|输入|
 |borderValue|边界值。|border为HMPPI_BORDER_CONST时边界值|输入|
 |policy/pSpec|特殊结构体的指针。|非空|输入/输出|
 
@@ -241,10 +245,10 @@ dstIm =    6.400000e+01    0.000000e+00    0.000000e+00    0.000000e+00    0.000
 
 |错误码|描述|
 |--|--|
-|HMPP_STS_NO_OPERATION|告警，不进行操作。srcSize和dstSize中width、height存在零。|
+|HMPP_STS_NO_OPERATION|8u、16s 初始化时，源或目标图像的宽或高为零，不执行操作。|
 |HMPP_STS_NULL_PTR_ERR|传入的任意一个指针存在空指针。|
 |HMPP_STS_MALLOC_FAILED|Policy初始化时内存申请失败。|
-|HMPP_STS_SIZE_ERR|srcSize和dstSize中width、height存在负值。或srcSize小于2x2。|
+|HMPP_STS_SIZE_ERR|8u、16s 初始化时尺寸为负或源宽、高任一为 1。32f 初始化时源宽或高小于 4，或目标宽或高不为正。|
 |HMPP_STS_BORDER_ERR|边界算法类型不支持。|
 |HMPP_STS_OUT_OF_RANGE_ERR|目标图像块偏移值比Init函数输入的目标图像块的width/height大。|
 |HMPP_STS_SIZE_WRN|目标图像块width/height比Init函数输入的目标图像块的width/height大。|
@@ -252,12 +256,13 @@ dstIm =    6.400000e+01    0.000000e+00    0.000000e+00    0.000000e+00    0.000
 **示例**
 
 ```c
-#include <stdio.h>
+// 按目标尺寸线性缩放三通道图像。
 #include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #include <stdlib.h>
-#include <hmpp.h>
 
-int main ()
+int main(void)
 {
     HmppiResizePolicy_32f *policy = NULL;
     HmppiSize srcSize = {2, 2};
@@ -272,15 +277,26 @@ int main ()
                        2, 1,   3, 4, 134, 23};
     int32_t dstLen = dstSize.width * dstSize.height * numChannels;
     uint8_t *dst = HMPPS_Malloc_8u(dstLen);
+    if (dst == NULL) {
+        return -1;
+    }
 
     result = HMPPI_ResizeLinearInit_8u(srcSize, dstSize, &policy);
     printf("result = %d\n", result);
+    if (result != HMPP_STS_NO_ERR) {
+        HMPPS_Free(dst);
+        return -1;
+    }
     int32_t srcStep = srcSize.width * numChannels * sizeof(uint8_t);
     int32_t dstStep = dstSize.width * numChannels * sizeof(uint8_t);
     result = HMPPI_ResizeLinear_8u_C3R(src, srcStep, dst, dstStep, dstOffset, dstSize, borderType, &borderValue, policy);
     printf("result = %d\n", result);
 
     HMPPI_ResizeLinearRelease_8u(policy);
+    if (result != HMPP_STS_NO_ERR) {
+        HMPPS_Free(dst);
+        return -1;
+    }
     printf("free policy end\n");
     for (int32_t i = 0; i < dstLen; i++) {
         printf("%d ", dst[i]);
@@ -365,6 +381,10 @@ free policy end
 **示例**
 
 ```c
+// 按三个方向的缩放因子对体数据做最近邻重采样。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 void ResizeExample()
 {
     HmpprVolume srcVolume = {2, 2, 2};
@@ -382,17 +402,28 @@ void ResizeExample()
     double zShift = 0.;
     uint16_t pSrc[] = {1, 2, 3, 4, 5, 6, 7, 8};
     int dstLen = dstVoi.width * dstVoi.height * dstVoi.depth;
-    uint16_t *pDst = HMPPS_Malloc_16u(dstLen); 
+    uint16_t *pDst = HMPPS_Malloc_16u(dstLen);
+    if (pDst == NULL) {
+        return;
+    }
     HmppResult result = HMPPI_RResize_16u_C1V(pSrc, srcVolume, srcStep, srcPlaneStep, srcVoi, pDst, dstStep, dstPlaneStep,
             dstVoi, xFactor, yFactor, zFactor, xShift, yShift, zShift, HMPPI_INTER_NN);
     printf("result = %d\n", result);
     if (result != HMPP_STS_NO_ERR) {
+        HMPPS_Free(pDst);
         return;
     }
-        for (int i = 0; i < dstLen; i++){
+    for (int i = 0; i < dstLen; ++i) {
         printf("%d ", pDst[i]);
     }
     printf("\n");
+    HMPPS_Free(pDst);
+}
+
+int main(void)
+{
+    ResizeExample();
+    return 0;
 }
 ```
 
@@ -407,19 +438,19 @@ result = 0
 
 用于调整图像大小，使用最近邻插值算法，属于图像几何变换的一类功能。
 
-在调用ResizeNearest函数之前需要先调用Init函数进行初始化，然后调用ResizeLinear主功能函数，最后调用Release函数释放相关空间。
+在调用ResizeNearest函数之前需要先调用Init函数进行初始化，然后调用ResizeNearest主功能函数，最后调用Release函数释放相关空间。
 
 函数接口声明如下：
 
 - **初始化函数：**
 
-    HmppResult HMPPI_ResizeNearestInit_8u(HmppiSize srcSize, HmppiSize dstSize, HmppiResizePolicy_32f* pSpec);
+    HmppResult HMPPI_ResizeNearestInit_8u(HmppiSize srcSize, HmppiSize dstSize, HmppiResizePolicy_32f** pSpec);
 
     HmppResult HMPPI\_ResizeNearestInit\_32f\(HmppiSize srcSize, HmppiSize dstSize, HmppiResizePolicy\_32f \*\*pSpec\);
 
 - **主函数：**
 
-    HmppResult HMPPI_ResizeNearest_8u_C1R(const uint8_t*pSrc, int srcStep, uint8_t* pDst, int dstStep, HmppiPoint dstOffset, HmppiSize dstSize, const HmppiResizeSpec_32f* pSpec);
+    HmppResult HMPPI_ResizeNearest_8u_C1R(const uint8_t*pSrc, int srcStep, uint8_t* pDst, int dstStep, HmppiPoint dstOffset, HmppiSize dstSize, const HmppiResizePolicy_32f* pSpec);
 
     HmppResult HMPPI\_ResizeNearest\_32f\_C1R\(const float \*pSrc, int srcStep, float \*pDst, int dstStep, HmppiPoint dstOffset, HmppiSize dstSize, const HmppiResizePolicy\_32f \*pSpec\);
 
@@ -461,8 +492,10 @@ result = 0
 **示例**
 
 ```c
+// 使用最近邻插值缩放单通道浮点图像。
+#include <stdint.h>
 #include <stdio.h>
-#include <hmpp.h>
+#include "hmpp.h"
 
 void ResizeNearestExample()
 {
@@ -475,17 +508,26 @@ void ResizeNearestExample()
     float pSrc[] = {0.0, 255.0, 3.0, 6.0, 255.0, 0.0, 2.0, 1.0, 3.0};
     int dstLen = dstSize.width * dstSize.height;
     float *pDst = HMPPS_Malloc_32f(dstLen);
-    HMPPI_ResizeNearestInit_32f(srcSize, dstSize, &pSpec);
-    HmppResult result = HMPPI_ResizeNearest_32f_C1R(pSrc, srcStep, pDst, dstStep, dstOffset, dstSize, pSpec);
+    if (pDst == NULL) {
+        return;
+    }
+    HmppResult result = HMPPI_ResizeNearestInit_32f(srcSize, dstSize, &pSpec);
+    if (result != HMPP_STS_NO_ERR) {
+        HMPPS_Free(pDst);
+        return;
+    }
+    result = HMPPI_ResizeNearest_32f_C1R(pSrc, srcStep, pDst, dstStep, dstOffset, dstSize, pSpec);
+    HMPPI_ResizeNearestRelease_32f(pSpec);
     printf("result = %d\n", result);
     if (result != HMPP_STS_NO_ERR) {
+        HMPPS_Free(pDst);
         return;
     }
     for (int i = 0; i < dstLen; i++) {
         printf("%f ", pDst[i]);
     }
     printf("\n");
-    HMPPI_ResizeNearestRelease_32f(pSpec);
+    HMPPS_Free(pDst);
 }
 
 int main()
@@ -499,7 +541,7 @@ int main()
 
 ```text
 result = 0
-0.000000 255.000000 255.000000 3.000000 3.000000 0.000000 6.000000 255.000000 255.000000 0.000000 0.000000 0.000000 6.000000 255.000000 255.000000 0.000000 0.000000 0.000000 2.000000 1.000000 1.000000 3.000000 3.000000 0.000000 2.000000 1.000000 1.000000 3.000000 3.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000
+0.000000 0.000000 255.000000 255.000000 3.000000 3.000000 0.000000 0.000000 255.000000 255.000000 3.000000 3.000000 6.000000 6.000000 255.000000 255.000000 0.000000 0.000000 6.000000 6.000000 255.000000 255.000000 0.000000 0.000000 2.000000 2.000000 1.000000 1.000000 3.000000 3.000000 2.000000 2.000000 1.000000 1.000000 3.000000 3.000000
 ```
 
 ## ResizeCubic
@@ -528,14 +570,14 @@ result = 0
 |--|--|--|--|
 |pSrc|指向源图像感兴趣区域的指针。|非空|输入|
 |srcStep|源图像中连续行起点之间的距离（以字节为单位）。|非负整数|输入|
-|srcSize|源图像块的大小。|正整数|输入|
+|srcSize|源图像块的大小。|宽、高均至少为 4|输入|
 |pDst|指向目标图像感兴趣区域的指针。|非空|输入/输出|
 |dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
 |dstOffset|目标图像块的偏移值。|非负整数|输入|
 |dstSize|目标图像块的大小。|正整数|输入|
 |B|三次滤波器的第一个参数。|实数|输入|
 |C|三次滤波器的第二个参数。|实数|输入|
-|border|边界取值算法。|目前支持如下算法：HMPPI_BORDER_REPL、HMPPI_BORDER_MIRROR、HMPPI_BORDER_MIRROR_R|输入|
+|border|REPL 复制边缘，IN_MEM 读取已有邻域，MIRROR 和 MIRROR_R 使用不同的镜像延拓方式。参见[边界填充说明](../common.md#枚举类型)。|目前支持如下算法：HMPPI_BORDER_REPL、HMPPI_BORDER_IN_MEM、HMPPI_BORDER_MIRROR、HMPPI_BORDER_MIRROR_R|输入|
 |borderValue|边界值。|border为HMPPI_BORDER_CONST时边界值|输入|
 |pSpec|特殊结构体的指针。|非空|输入/输出|
 
@@ -548,10 +590,9 @@ result = 0
 
 |错误码|描述|
 |--|--|
-|HMPP_STS_NO_OPERATION|告警，不进行操作。srcSize和dstSize中width、height存在零。|
 |HMPP_STS_NULL_PTR_ERR|传入的任意一个指针存在空指针。|
 |HMPP_STS_MALLOC_FAILED|Policy初始化时内存申请失败。|
-|HMPP_STS_SIZE_ERR|srcSize和dstSize中width、height存在负值。或srcSize小于2x2。|
+|HMPP_STS_SIZE_ERR|初始化时源图像的宽或高小于 4，或目标图像的宽或高不为正。|
 |HMPP_STS_BORDER_ERR|边界算法类型不支持。|
 |HMPP_STS_STEP_ERR|srcStep或dstStep不是float字节长度的整数倍。srcStep或dstStep小于srcwidth或dstwidth乘以float字节长度。|
 |HMPP_STS_OUT_OF_RANGE_ERR|目标图像块偏移值比Init函数输入的目标图像块的width/height大。|
@@ -560,6 +601,10 @@ result = 0
 **示例**
 
 ```c
+// 用 B 和 C 调节三次插值核，将结果写入目标图像。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 void ResizeCubicExample()
 {
     HmppiSize srcSize = {4, 4};
@@ -572,22 +617,37 @@ void ResizeCubicExample()
             0.0, 255.0, 3.0, 6.0, 255.0, 0.0, 2.0};
     int dstLen = dstSize.width * dstSize.height;
     float *pDst = HMPPS_Malloc_32f(dstLen);
+    if (pDst == NULL) {
+        return;
+    }
     double B = 0.5;
     double C = 0.5;
     HmppResult result = HMPPI_ResizeCubicInit_32f(srcSize, dstSize, B, C, &pSpec);
+    if (result != HMPP_STS_NO_ERR) {
+        HMPPS_Free(pDst);
+        return;
+    }
     HmppiBorderType border = HMPPI_BORDER_REPL;
     float borderValue = pSrc[0];
     result = HMPPI_ResizeCubic_32f_C1R(pSrc, srcStep, pDst, dstStep, dstOffset, dstSize, border, &borderValue, pSpec);
+    HMPPI_ResizeCubicRelease_32f(pSpec);
  
     printf("result = %d\n", result);
     if (result != HMPP_STS_NO_ERR) {
+        HMPPS_Free(pDst);
         return;
     }
     for (int i = 0; i < dstLen; i++){
         printf("%f ", pDst[i]);
     }
     printf("\n");
-    HMPPI_ResizeCubicRelease_32f(pSpec);
+    HMPPS_Free(pDst);
+}
+
+int main(void)
+{
+    ResizeCubicExample();
+    return 0;
 }
 ```
 
@@ -618,7 +678,7 @@ result = 0
 
     HmppResult HMPPI_WarpAffineNearest_64f_C1R(const double *src, int srcStep, double*dst, int dstStep, HmppiPoint dstRoiOffset, HmppiSize dstRoiSize, const HmppiWarpPolicy *pSpec);
 
-    HmppResult HMPPI_WarpAffineNearest_8u_C1R(const uint8_t*pSrc, int srcStep, uint8_t pDst, int dstStep, HmppiPoint dstRoiOffset, HmppiSize dstRoiSize, const HmppiWarpPolicy*pSpec);
+    HmppResult HMPPI_WarpAffineNearest_8u_C1R(const uint8_t*pSrc, int srcStep, uint8_t *pDst, int dstStep, HmppiPoint dstRoiOffset, HmppiSize dstRoiSize, const HmppiWarpPolicy*pSpec);
 
 - **释放函数：**
 
@@ -629,19 +689,22 @@ result = 0
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
 |src|指向源图像感兴趣区域的指针。|非空|输入|
-|srcStep|源图像中连续行起点之间的距离（以字节为单位）。|非负整数|输入|
-|srcSize|源图像块的大小。|srcSize.width∈(1,INT_MAX]，srcSize.height∈(1,INT_MAX]|输入|
+|srcStep|源图像相邻行起点之间的元素数。64f 按 double 元素计，8u 按字节计。|整数。按实际行跨度传入，确保访问在缓冲区内|输入|
+|srcSize|源图像块的大小。|宽、高均为正整数|输入|
+|dstSize|初始化时指定的目标图像尺寸，单位为像素。|宽、高均为正整数|输入|
+|value|Set 接口使用的像素填充值。|与对应接口的数据类型一致|输入|
+|roiSize|Set 接口要填充的区域尺寸，单位为像素。|宽、高均为正整数，不能超出目标缓冲区|输入|
 |dst|指向目标图像感兴趣区域的指针。|非空|输入/输出|
-|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
+|dstStep|目标图像相邻行起点之间的元素数。64f 按 double 元素计，8u 按字节计。|整数。按实际行跨度传入，确保访问在缓冲区内|输入|
 |dstRoiOffset|目标图像块的偏移值。|非负整数|输入|
 |dstRoiSize|目标图像块的大小。|dstRoiSize.width∈(1,INT_MAX]，dstRoiSize.height∈(1,INT_MAX]|输入|
-|coeffs|仿射变换系数。|非空|输入|
+|coeffs|初始化函数按角度和旋转中心写入 2×3 仿射矩阵。两行分别为 (a, b, c) 和 (d, e, f)，映射结果为 (ax + by + c, dx + ey + f)。|非空，提供两行三列的 double 数组|输出|
 |xCenter|旋转中心x坐标。|在srcSize范围内|输入|
 |yCenter|旋转中心y坐标。|在srcSize范围内|输入|
-|angle|旋转角度。|(-180, 180)|输入|
+|angle|旋转角度。|(-180°, 180°)|输入|
 |direction|转换方向。|HMPP_WARP_FORWARD：前向变换HMPP_WARP_BACKWARD：后向变换|输入|
-|smoothEdge|边缘平滑标志。|0：不支持边缘平滑|输入|
-|borderType|边界取值类型。|支持如下算法：HMPPI_BORDER_REPL、HMPPI_BORDER_IN_MEM、HMPPI_BORDER_CONST、HMPPI_BORDER_TRANSP; 或者HMPPI_BORDER_TRANSP和HMPPI_BORDER_IN_MEM_TOP、HMPPI_BORDER_IN_MEM_BOTTOM、HMPPI_BORDER_IN_MEM_LEFT、HMPPI_BORDER_IN_MEM_RIGHT进行或运算后的结果|输入|
+|smoothEdge|边缘平滑标志。当前实现保存该值，最近邻计算不执行边缘平滑。|使用 0。传入其他值不能开启平滑|输入|
+|borderType|REPL 复制边缘，IN_MEM 读取已有邻域，CONST 用常量填充，TRANSP 保留目标图像的已有值。参见[边界填充说明](../common.md#枚举类型)。|支持如下算法：HMPPI_BORDER_REPL、HMPPI_BORDER_IN_MEM、HMPPI_BORDER_CONST、HMPPI_BORDER_TRANSP；或者HMPPI_BORDER_TRANSP和HMPPI_BORDER_IN_MEM_TOP、HMPPI_BORDER_IN_MEM_BOTTOM、HMPPI_BORDER_IN_MEM_LEFT、HMPPI_BORDER_IN_MEM_RIGHT进行或运算后的结果|输入|
 |borderValue|边界值。|border为HMPPI_BORDER_CONST时边界值|输入|
 |pSpec|特殊结构体的指针。|非空|输入/输出|
 
@@ -657,14 +720,16 @@ result = 0
 |HMPP_STS_NO_OPERATION|告警，不进行操作。srcSize和dstSize中width、height存在零。|
 |HMPP_STS_NULL_PTR_ERR|传入的任意一个指针存在空指针。|
 |HMPP_STS_MALLOC_FAILED|pSpec初始化时内存申请失败。|
-|HMPP_STS_SIZE_ERR|srcSize和dstSize中width、height存在小于等于1的值。|
-|HMPP_STS_BORDER_ERR|不支持的边界填充类型|
+|HMPP_STS_SIZE_ERR|初始化时源或目标图像的宽或高为负。|
+|HMPP_STS_BORDER_ERR|不支持的边界填充类型。|
 
 **示例**
 
 ```c
+// 按指定中心和角度旋转图像，用最近邻插值确定目标像素。
+#include <stdint.h>
 #include <stdio.h>
-#include <hmpp.h>
+#include "hmpp.h"
 
 void WarpAffineNearestExample()
 {
@@ -676,6 +741,9 @@ void WarpAffineNearestExample()
     double src[] = {808.744309, 27255.923492, 14949.586917, 64065.764086, 59420.504942, 54345.804493, 2688.871018, 29176.134957, 35684.298050, 52137.708563, 15309.428011, 31545.366991, 9154.513170, 54118.967098, 34390.819908, 57073.143379};
     int dstLen = dstSize.width * dstSize.height;
     double *dst = HMPPS_Malloc_64f(dstLen);
+    if (dst == NULL) {
+        return;
+    }
  
     HmppiPoint dstOffset = {0, 0};
     HmppiWarpPolicy *pSpec = NULL;
@@ -687,25 +755,30 @@ void WarpAffineNearestExample()
     HmppResult result = HMPPI_WarpAffineNearestInit(srcSize, dstSize, coeffs, xCenter, yCenter, angle, direction, borderType, pborder, smoothEdge, &pSpec);
     printf("result = %d\n", result);
     if (result != HMPP_STS_NO_ERR) {
+        HMPPS_Free(dst);
         return;
     }
     result = HMPPI_Set_64f_C1R(0.0, dst, dstSize);
     printf("result = %d\n", result);
  
     if (result != HMPP_STS_NO_ERR) {
+        HMPPI_WarpAffineNearestRelease_32f(pSpec);
+        HMPPS_Free(dst);
         return;
     }
     result = HMPPI_WarpAffineNearest_64f_C1R(src, srcSize.width, dst, dstSize.width, dstOffset,  dstSize, pSpec);
+    HMPPI_WarpAffineNearestRelease_32f(pSpec);
     printf("result = %d\n", result);
     
     if (result != HMPP_STS_NO_ERR) {
+        HMPPS_Free(dst);
         return;
     }
     for (int i = 0; i < dstLen; i++){
         printf("%f ", dst[i]);
     }
     printf("\n");
-    HMPPI_WarpAffineNearestRelease_32f(pSpec);
+    HMPPS_Free(dst);
 }
 
 int main()
@@ -721,7 +794,7 @@ int main()
 result = 0
 result = 0
 result = 0
-27255.923492 14949.586917 2688.871018 31545.366991 31545.366991 57073.143379 808.744309 54345.804493 15309.428011 15309.428011 57073.143379 57073.143379 59420.504942 35684.29805 52137.708563 34390.819908 34390.819908 57073.143379 35684.29805 35684.29805 9154.51317 54118.967098 34390.819908 34390.819908 35684.29805 9154.51317 9154.51317 9154.51317 54118.967098 34390.819908 9154.51317 9154.51317 9154.51317 9154.51317 9154.51317 54118.967098
+27255.923492 14949.586917 2688.871018 31545.366991 31545.366991 57073.143379 808.744309 54345.804493 15309.428011 15309.428011 57073.143379 57073.143379 59420.504942 35684.298050 52137.708563 34390.819908 34390.819908 57073.143379 35684.298050 35684.298050 9154.513170 54118.967098 34390.819908 34390.819908 35684.298050 9154.513170 9154.513170 9154.513170 54118.967098 34390.819908 9154.513170 9154.513170 9154.513170 9154.513170 9154.513170 54118.967098
 ```
 
 ## Mirror
@@ -820,7 +893,7 @@ result = 0
 |--|--|--|--|
 |src|指向源图像的指针。该数组存储源平面图像的颜色数据。|非空|输入|
 |srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
-|dst|指向目的图像感兴趣区域的指针。该数组存储目标平面图像的颜色数据。|非空|输出|
+|dst|指向目标图像感兴趣区域的指针。该数组存储目标平面图像的颜色数据。|非空|输出|
 |dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
 |srcDst|指向源和目标缓冲区的指针。|非空|输入/输出|
 |srcDstStep|源图像和目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
@@ -839,7 +912,7 @@ result = 0
 |HMPP_STS_NULL_PTR_ERR|src或者dst中存在空指针。|
 |HMPP_STS_SIZE_ERR|roiSize的字段为零或负值。|
 |HMPP_STS_STEP_ERR|srcStep或者dstStep中存在零或负值。|
-|HMPP_STS_ROI_ERR|roiSize.width *通道数* 数据类型所占字节数 > 步长。|
+|HMPP_STS_ROI_ERR|roiSize.width \*通道数\* 数据类型所占字节数 > 步长。|
 |HMPP_STS_NOT_EVEN_STEP_ERR|srcStep或dstStep不能被src或dst所属数据类型的字节长度整除的错误。|
 |HMPP_STS_MIRROR_FLIP_ERR|flip为非法值。|
 |HMPP_STS_NO_ERR|返回值正确，任何其他值表示错误或警告。|
@@ -847,21 +920,25 @@ result = 0
 **示例**
 
 ```c
+// 先沿对角线镜像到新图，再在源缓冲区内同时翻转两个方向。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 36
 #define DST_BUFFER_SIZE_T 36
 
-void PrintResult(HmppResult result, uint8_t *dst, int32_t dstStep)
+void PrintResult(HmppResult result, uint8_t *dst, int32_t dstStep, HmppiSize roi)
 {
     printf("result = %d \ndst = ", result);
     if (result != HMPP_STS_NO_ERR) {
         printf("result error: %d\n", result);
+        return;
     }
-    int32_t dstWidth = dstStep / sizeof(uint8_t);
-    for (int32_t i = 0; i < DST_BUFFER_SIZE_T; i++) {
-        if( i % dstWidth == 0 ){
-            printf("\n");
+    for (int32_t y = 0; y < roi.height; ++y) {
+        printf("\n");
+        for (int32_t x = 0; x < roi.width; ++x) {
+            printf("%3u ", (unsigned)dst[y * dstStep + x]);
         }
-        printf("%3d ",dst[i]);
     }
     printf("\n\n");
 }
@@ -881,11 +958,11 @@ void TestExample()
     uint8_t dst[DST_BUFFER_SIZE_T] = { 0 };
     int32_t dstStep = 8 * sizeof(uint8_t);
     HmppResult result1 = HMPPI_Mirror_8u_C1R(src, srcStep, dst, dstStep, roi, HMPP_AXS_45);
-    PrintResult(result1, dst, dstStep);
+    PrintResult(result1, dst, dstStep, roi);
 
     int32_t srcDstStep = 6 * sizeof(uint8_t);
     HmppResult result2 = HMPPI_Mirror_8u_C1IR(data, srcDstStep, roi, HMPP_AXS_BOTH);
-    PrintResult(result2, data, dstStep);
+    PrintResult(result2, data, srcDstStep, roi);
 }
 
 int main(void)
@@ -900,18 +977,21 @@ int main(void)
 ```text
 result = 0 
 dst = 
- 53  77  41  62   0   0   0   0 
-111 184 233 157   0   0   0   0 
-  2   5   1   6   0   0   0   0 
- 61  99  27  80   0   0   0   0 
-  0   0   0   0 
+ 53  77  41  62
+111 184 233 157
+  2   5   1   6
+ 61  99  27  80
 
 result = 0 
 dst = 
- 80   6 157  62   6  12 
- 27   1 233  41   3   4 
- 99   5 184  77   5   6 
- 61   2 111  53   7   8 
-  0   0   0   0   0   0 
-  0   0   0   0   0   0
+ 80   6 157  62
+ 27   1 233  41
+ 99   5 184  77
+ 61   2 111  53
 ```
+
+## 修订记录
+
+| 文档版本 | 发布日期 | 修改说明 |
+| --- | --- | --- |
+| 01 | 2026-12-30 | 第一次正式发布。 |

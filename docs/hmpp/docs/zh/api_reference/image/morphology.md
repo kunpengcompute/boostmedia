@@ -1,5 +1,7 @@
 # 图像形态学
 
+本页介绍如何用蒙版对图像进行膨胀、腐蚀、开闭运算和形态学重建。选择接口时，请核对像素类型、边界填充方式和感兴趣区域（ROI）。
+
 [返回模块目录](index.md) | [返回HMPP API参考](../../api_reference.md)
 
 ## Dilate3x3
@@ -8,15 +10,15 @@
 
 使用3x3蒙版进行图像膨胀，是DilateBorder的一个特例，其默认蒙版元素全为非0有效。
 
-膨胀就是求局部最大值的操作，运算符是“![](../../figures/zh-cn_formulaimage_0000002549921637.png)”，其定义如下：
+膨胀就是求局部最大值的操作，运算符是“![形态学膨胀运算符 ⊕](../../figures/zh-cn_formulaimage_0000002549921637.png)”，其定义如下：
 
-![](../../figures/zh-cn_formulaimage_0000002518441776.png)
+![二值膨胀选取结构元素平移后与前景集合相交的位置](../../figures/zh-cn_formulaimage_0000002518441776.png)
 
-该公式表示用蒙版B来对图像A进行膨胀处理，其中B是一个3x3蒙版。通过蒙版B与图像A进行卷积计算，扫描图像中的每一个像素点，计算B覆盖区域的像素点最大值，并用这个最大值替换参考点指定的像素值实现膨胀。
+将 3×3 蒙版 B 的中心（参考点）对准图像 A 中的当前像素。取邻域中的最大值作为该位置的输出。逐个像素重复此操作，即可得到膨胀结果。
 
 以下为接口输入输出图示：
 
-![](../../figures/zh-cn_image_0000002550041629.png)
+![全 1 的 3×3 蒙版在九个像素中选取最大值 9](../../figures/zh-cn_image_0000002550041629.png)
 
 函数接口声明如下：
 
@@ -53,10 +55,15 @@ HmppResult HMPPI\_Dilate3x3\_64f\_C1R\(const double \*src, int32\_t srcStep, dou
 **示例**
 
 ```c
+// 在 3×3 邻域中取最大值，扩展亮区域。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 96
 #define DST_BUFFER_SIZE_T 64
 void Dilate3x3Example()
 {
+    // ROI 宽、高各为 4 个像素。源和目标缓冲区每行分别存放 12 和 8 个元素。
     HmppiSize roi = { 4, 4 };
     const double src[SRC_BUFFER_SIZE_T] = {
         11, 22, 33, 44, 55, 66, 77, 88, 22, 88, 77, 66,
@@ -122,11 +129,11 @@ dst =
 
 以下为接口输入输出图示：
 
-![](../../figures/zh-cn_image_0000002518441660.png)
+![膨胀仅比较蒙版非零位置覆盖的像素，示例中心输出 9](../../figures/zh-cn_image_0000002518441660.png)
 
 此类函数支持的边界方式说明可参照[枚举类型](../common.md#枚举类型)中HmppiBorderType的说明。
 
-同时支持混合填充方式：如HMPP\_BORDERREPL**|**HMPP\_BORDERINMEM\_TOP，表示上边界以HMPP\_BORDERINMEM方式填充，其余边界以HMPP\_BORDERREPL方式填充。
+同时支持混合填充方式：如HMPPI\_BORDER\_REPL**|**HMPPI\_BORDER\_IN\_MEM\_TOP，表示上边界以HMPPI\_BORDER\_IN\_MEM方式填充，其余边界以HMPPI\_BORDER\_REPL方式填充。
 
 该函数调用流程如下：
 
@@ -213,14 +220,14 @@ dst =
 |dataType|源图像的数据类型（目标图像同源图像）。|枚举，数据类型。支持HMPP8U、HMPP16U、HMPP16S和HMPP32F。|输入|
 |numChannels|源图像的通道数（目标图像同源图像）。|仅支持1、3和4通道|输入|
 |src|指向源图像的指针。|非空|输入|
-|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为src数据类型的字节整倍数|输入|
-|srcBitOffset|从源图像的第一个字节开始的偏移量（以bit为单位）。|(0, INT_MAX]，且与roiSize.width的和需大于等于srcStep * 8|输入|
+|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|正整数，且为src数据类型的字节整倍数|输入|
+|srcBitOffset|从源图像的第一个字节开始的偏移量（以bit为单位）。|[0, INT_MAX]，且与roiSize.width的和需小于等于srcStep * 8|输入|
 |dst|指向目的向量的指针。|非空|输出|
-|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为dst数据类型的字节整倍数|输入|
-|dstBitOffset|从目标图像的第一个字节开始的偏移量（以bit为单位）。|(0, INT_MAX]，且与roiSize.width的和需大于等于dstStep * 8|输入|
+|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|正整数，且为dst数据类型的字节整倍数|输入|
+|dstBitOffset|从目标图像的第一个字节开始的偏移量（以bit为单位）。|[0, INT_MAX]，且与roiSize.width的和需小于等于dstStep * 8|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|borderType|边界填充类型。|枚举，边界填充类型。HMPP_BORDER_DEFAULT：边框设置为HMPP_BORDER_CONST，其borderValue= MIN_VALUE。HMPP_BORDER_REPL：边框从边缘像素复制而来。HMPP_BORDER_IN_MEM：边框是从内存中的源图像像素获得的。HMPP_BORDER_CONST：所有边框像素的值都设置为常数。HMPP_BORDER_MIRROR：边框像素从源图像边界像素镜像而来。还支持混合边框。|输入|
-|borderValue|常量值，分配给常量边框HMPP_BORDER_CONST的像素。|数据类型范围内的值|输入|
+|borderType|边界填充类型。|枚举，边界填充类型。HMPPI_BORDER_DEFAULT：边框设置为HMPPI_BORDER_CONST，其borderValue= MIN_VALUE。HMPPI_BORDER_REPL：边框从边缘像素复制而来。HMPPI_BORDER_IN_MEM：边框是从内存中的源图像像素获得的。HMPPI_BORDER_CONST：所有边框像素的值都设置为常数。HMPPI_BORDER_MIRROR：边框像素从源图像边界像素镜像而来。还支持混合边框。|输入|
+|borderValue|常量值，分配给常量边框HMPPI_BORDER_CONST的像素。|数据类型范围内的值|输入|
 |policy（init函数中）|指向内存存储HmppiMorphPolicy的指针的指针。|非空|输出|
 |policy（主函数中和release函数中）|指向HmppiMorphPolicy结构体的指针。|非空|输入|
 
@@ -237,23 +244,27 @@ dst =
 |HMPP_STS_SIZE_ERR|roiSize或者maskSize的字段为零或负值。|
 |HMPP_STS_NOT_SUPPORTED_MODE_ERR|初始化不支持的数据类型。|
 |HMPP_STS_NUMCHANNELS_ERR|初始化不支持的通道数。|
-|HMPP_STS_STEP_ERR|srcStep、dstStep、srcBitOffset或者dstBitOffset中存在零或负值。或srcBitOffset、dstBitOffset不能满足roiSize字段的关系。|
+|HMPP_STS_STEP_ERR|行步长小于或等于 0。对 1u 接口，位偏移量为负，或位偏移量加 ROI 宽度超过对应行的总位数。位偏移量可以为 0。|
 |HMPP_STS_MALLOC_FAILED|Init函数中进行算法模型所需内存申请失败。|
 |HMPP_STS_NOT_EVEN_STEP_ERR|srcStep或者dstStep不为其图像所属数据类型的字节长度的整倍数。|
-|HMPP_STS_ROI_ERR|源或者目标图像的宽和高比roiSize的字段小。|
+|HMPP_STS_ROI_ERR|源或目标行不能容纳 ROI。当前 1u 实现还要求 srcStep 和 dstStep 的字节数均不小于 roiSize.width。|
 |HMPP_STS_BORDER_ERR|不支持的边界填充类型。|
 
 >![](../../public_sys-resources/icon-note.gif) **说明：** 
 >
 >- src不能和dst是同一数组，或内存重叠，否则可能导致结果错误。
->- 当使用**HMPP\_BORDER\_IN\_MEM**边界填充模式时，需保证入参的源图像有足够的额外数据以供计算使用，调用主函数时将src偏移最少offset长度，否则甚至可能产生崩溃等情况。offset需满足：
-> ![](../../figures/zh-cn_formulaimage_0000002550041499.png)
+>- 当使用**HMPPI\_BORDER\_IN\_MEM**边界填充模式时，需保证入参的源图像有足够的额外数据以供计算使用，调用主函数时将src偏移最少offset长度，否则甚至可能产生崩溃等情况。offset需满足：
+> ![源数据的起始偏移至少覆盖半个蒙版高度的行跨度和半个蒙版宽度的通道数据](../../figures/zh-cn_formulaimage_0000002550041499.png)
 > 其中T为源图像数据类型。
->- **1u\_C1R**类型接口不支持HMPP\_BORDER\_MIRROR模式，否则将返回HMPP\_STS\_BORDER\_ERR错误。
+>- **1u\_C1R**类型接口不支持HMPPI\_BORDER\_MIRROR模式，否则将返回HMPP\_STS\_BORDER\_ERR错误。
 
 **示例**
 
 ```c
+// 按蒙版对有效邻域取最大值，边缘使用指定的填充方式。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 96
 #define DST_BUFFER_SIZE_T 64
 #define MASK_BUFFER_SIZE_T 12
@@ -272,6 +283,7 @@ void DilateBorderExample()
     };
 
     int16_t dst[DST_BUFFER_SIZE_T] = { 0 };
+    // 蒙版宽 4 列、高 3 行。srcWidth 和 dstWidth 是每行的元素数，乘以元素大小得到字节步长。
     HmppiSize maskSize = { 4, 3 };
     uint8_t mask[MASK_BUFFER_SIZE_T] = {
         1, 0, 2, 3,
@@ -304,9 +316,6 @@ void DilateBorderExample()
     }
 
     printf("result = %d \ndst = ", result);
-    if (result != HMPP_STS_NO_ERR) {
-        printf("result error: %d\n", result);
-    }
 
     for (int32_t i = 0; i < DST_BUFFER_SIZE_T; ++i) {
         if (i % dstWidth == 0) {
@@ -345,15 +354,15 @@ dst =
 
 使用3x3蒙版进行图像腐蚀，是ErodeBorder的一个特例，其默认蒙版元素全为非0有效。
 
-腐蚀就是求局部最小值的操作，运算符是“![](../../figures/zh-cn_formulaimage_0000002549921593.png)”，其定义如下：
+腐蚀就是求局部最小值的操作，运算符是“![形态学腐蚀运算符 ⊖](../../figures/zh-cn_formulaimage_0000002549921593.png)”，其定义如下：
 
-![](../../figures/zh-cn_formulaimage_0000002549921597.png)
+![二值腐蚀选取结构元素平移后完全包含于前景集合的位置](../../figures/zh-cn_formulaimage_0000002549921597.png)
 
-该公式表示用蒙版B来对图像A进行腐蚀处理，其中B是一个3x3蒙版。通过蒙版B与图像A进行卷积计算，扫描图像中的每一个像素点，计算B覆盖区域的像素点最小值，并用这个最小值替换参考点指定的像素值实现腐蚀。
+将 3×3 蒙版 B 的中心（参考点）对准图像 A 中的当前像素。取邻域中的最小值作为该位置的输出。逐个像素重复此操作，即可得到腐蚀结果。
 
 以下为接口输入输出图示：
 
-![](../../figures/zh-cn_image_0000002550041597.png)
+![全 1 的 3×3 蒙版在九个像素中选取最小值 1](../../figures/zh-cn_image_0000002550041597.png)
 
 函数接口声明如下：
 
@@ -390,6 +399,10 @@ HmppResult HMPPI\_Erode3x3\_64f\_C1R\(const double \*src, int32\_t srcStep, doub
 **示例**
 
 ```c
+// 在 3×3 邻域中取最小值，收缩亮区域。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 96
 #define DST_BUFFER_SIZE_T 64
 void Erode3x3Example()
@@ -458,11 +471,11 @@ dst =
 
 以下为接口输入输出图示：
 
-![](../../figures/zh-cn_image_0000002550041333.png)
+![腐蚀仅比较蒙版非零位置覆盖的像素，示例中心输出 1](../../figures/zh-cn_image_0000002550041333.png)
 
 此类函数支持的边界方式说明可参照[枚举类型](../common.md#枚举类型)的HmppiBorderType的说明。
 
-同时支持混合填充方式：如HMPP\_BORDERREPL**|**HMPP\_BORDERINMEM\_TOP，表示上边界以HMPP\_BORDERINMEM方式填充，其余边界以HMPP\_BORDERREPL方式填充。
+同时支持混合填充方式：如HMPPI\_BORDER\_REPL**|**HMPPI\_BORDER\_IN\_MEM\_TOP，表示上边界以HMPPI\_BORDER\_IN\_MEM方式填充，其余边界以HMPPI\_BORDER\_REPL方式填充。
 
 该函数调用流程如下：
 
@@ -549,14 +562,14 @@ dst =
 |dataType|源图像的数据类型（目标图像同源图像）。|枚举，数据类型。支持HMPP8U、HMPP16U、HMPP16S和HMPP32F。|输入|
 |numChannels|源图像的通道数（目标图像同源图像）。|仅支持1、3和4通道|输入|
 |src|指向源图像的指针。|非空|输入|
-|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为src数据类型的字节整倍数|输入|
-|srcBitOffset|从源图像的第一个字节开始的偏移量（以bit为单位）。|(0, INT_MAX]，且与roiSize.width的和需大于等于srcStep * 8|输入|
+|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|正整数，且为src数据类型的字节整倍数|输入|
+|srcBitOffset|从源图像的第一个字节开始的偏移量（以bit为单位）。|[0, INT_MAX]，且与roiSize.width的和需小于等于srcStep * 8|输入|
 |dst|指向目的向量的指针。|非空|输出|
-|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为dst数据类型的字节整倍数|输入|
-|dstBitOffset|从目标图像的第一个字节开始的偏移量（以bit为单位）。|(0, INT_MAX]，且与roiSize.width的和需大于等于dstStep * 8|输入|
+|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|正整数，且为dst数据类型的字节整倍数|输入|
+|dstBitOffset|从目标图像的第一个字节开始的偏移量（以bit为单位）。|[0, INT_MAX]，且与roiSize.width的和需小于等于dstStep * 8|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|borderType|边界填充类型。|表示边界填充类型，定义在枚举类型HmppiBorderType中。HMPP_BORDER_DEFAULT：边框设置为HMPP_BORDER_CONST，其borderValue= MAX_VALUE。HMPP_BORDER_REPL：边框从边缘像素复制而来。HMPP_BORDER_IN_MEM：边框是从内存中的源图像像素获得的。HMPP_BORDER_CONST：所有边框像素的值都设置为常数。HMPP_BORDER_MIRROR：边框像素从源图像边界像素镜像而来。还支持混合边框。|输入|
-|borderValue|常量值，分配给常量边框HMPP_BORDER_CONST的像素。|数据类型范围内的值|输入|
+|borderType|边界填充类型。|表示边界填充类型，定义在枚举类型HmppiBorderType中。HMPPI_BORDER_DEFAULT：边框设置为HMPPI_BORDER_CONST，其borderValue= MAX_VALUE。HMPPI_BORDER_REPL：边框从边缘像素复制而来。HMPPI_BORDER_IN_MEM：边框是从内存中的源图像像素获得的。HMPPI_BORDER_CONST：所有边框像素的值都设置为常数。HMPPI_BORDER_MIRROR：边框像素从源图像边界像素镜像而来。还支持混合边框。|输入|
+|borderValue|常量值，分配给常量边框HMPPI_BORDER_CONST的像素。|数据类型范围内的值|输入|
 |policy（init函数中）|指向内存存储HmppiMorphPolicy的指针的指针。|非空|输出|
 |policy（主函数中和release函数中）|指向HmppiMorphPolicy结构体的指针。|非空|输入|
 
@@ -573,23 +586,27 @@ dst =
 |HMPP_STS_SIZE_ERR|roiSize或者maskSize的字段为零或负值。|
 |HMPP_STS_NOT_SUPPORTED_MODE_ERR|初始化不支持的数据类型的错误。|
 |HMPP_STS_NUMCHANNELS_ERR|初始化不支持的通道数的错误。|
-|HMPP_STS_STEP_ERR|srcStep、dstStep、srcBitOffset或者dstBitOffset中存在零或负值。或srcBitOffset、dstBitOffset不能满足roiSize字段的关系。|
+|HMPP_STS_STEP_ERR|行步长小于或等于 0。对 1u 接口，位偏移量为负，或位偏移量加 ROI 宽度超过对应行的总位数。位偏移量可以为 0。|
 |HMPP_STS_MALLOC_FAILED|Init函数中进行算法模型所需内存申请失败。|
 |HMPP_STS_NOT_EVEN_STEP_ERR|srcStep或者dstStep不为其图像所属数据类型的字节长度的整倍数。|
-|HMPP_STS_ROI_ERR|源或者目标图像的宽和高比roiSize的字段小。|
+|HMPP_STS_ROI_ERR|源或目标行不能容纳 ROI。当前 1u 实现还要求 srcStep 和 dstStep 的字节数均不小于 roiSize.width。|
 |HMPP_STS_BORDER_ERR|不支持的边界填充类型的错误。|
 
 >![](../../public_sys-resources/icon-note.gif) **说明：** 
 >
 >- src不能和dst是同一数组，或内存重叠，否则可能导致结果错误。
->- 当使用**HMPP\_BORDER\_IN\_MEM**边界填充模式时，需保证入参的源图像有足够的额外数据以供计算使用，调用主函数时将src偏移最少offset长度，否则甚至可能产生崩溃等情况。offset需满足：
-> ![](../../figures/zh-cn_formulaimage_0000002518281580.png)
+>- 当使用**HMPPI\_BORDER\_IN\_MEM**边界填充模式时，需保证入参的源图像有足够的额外数据以供计算使用，调用主函数时将src偏移最少offset长度，否则甚至可能产生崩溃等情况。offset需满足：
+> ![源数据的起始偏移至少覆盖半个蒙版高度的行跨度和半个蒙版宽度的通道数据](../../figures/zh-cn_formulaimage_0000002518281580.png)
 > 其中T为源图像数据类型。
->- **1u\_C1R**类型接口不支持HMPP\_BORDER\_MIRROR模式，否则将返回HMPP\_STS\_BORDER\_ERR错误。
+>- **1u\_C1R**类型接口不支持HMPPI\_BORDER\_MIRROR模式，否则将返回HMPP\_STS\_BORDER\_ERR错误。
 
 **示例**
 
 ```c
+// 按蒙版对有效邻域取最小值，边缘使用指定的填充方式。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 96
 #define DST_BUFFER_SIZE_T 64
 #define MASK_BUFFER_SIZE_T 12
@@ -608,6 +625,7 @@ void ErodeBorderExample()
     };
 
     int16_t dst[DST_BUFFER_SIZE_T] = { 0 };
+    // 蒙版宽 4 列、高 3 行。srcWidth 和 dstWidth 是每行的元素数，乘以元素大小得到字节步长。
     HmppiSize maskSize = { 4, 3 };
     uint8_t mask[MASK_BUFFER_SIZE_T] = {
         1, 0, 2, 3,
@@ -619,8 +637,6 @@ void ErodeBorderExample()
     const int32_t dstWidth = 8;
     int32_t srcStep = srcWidth * sizeof(int16_t);
     int32_t dstStep = dstWidth * sizeof(int16_t);
-    HmppDataType dataType = HMPP16S;
-    int32_t numChannels = 1;
     HmppiBorderType borderType = HMPPI_BORDER_REPL;
     int16_t borderValue = -100;
     HmppiMorphPolicy *policy = NULL;
@@ -640,9 +656,6 @@ void ErodeBorderExample()
     }
 
     printf("result = %d \ndst = ", result);
-    if (result != HMPP_STS_NO_ERR) {
-        printf("result error: %d\n", result);
-    }
 
     for (int32_t i = 0; i < DST_BUFFER_SIZE_T; ++i) {
         if (i % dstWidth == 0) {
@@ -679,17 +692,17 @@ dst =
 
 ## GrayDilateBorder
 
-使用蒙版进行图像灰度膨胀。灰度膨胀就是求局部源图像与蒙版元素和的最大值的操作，运算符是“![](../../figures/zh-cn_formulaimage_0000002518281828.png)”，其定义如下：
+灰度膨胀将邻域内的每个源像素值与对应位置的蒙版元素值相加，取这些和的最大值作为输出像素值。灰度膨胀运算符是“![形态学膨胀运算符 ⊕](../../figures/zh-cn_formulaimage_0000002518281828.png)”，其定义如下：
 
-![](../../figures/zh-cn_formulaimage_0000002549921577.png)
+![灰度膨胀对邻域像素值与相应结构元素值之和取最大值](../../figures/zh-cn_formulaimage_0000002549921577.png)
 
-该公式表示用蒙版B来对图像A进行灰度膨胀处理，其中B是一个蒙版。通过蒙版B与图像A进行卷积计算，扫描图像中的每一个像素点，计算B覆盖区域的像素点与B蒙版元素值和的最大值，并用这个最大值替换参考点指定的像素值实现灰度膨胀。
+计算时，将蒙版 B 的参考点对准图像 A 中的当前像素。
 
 以下为接口输入输出图示：
 
-![](../../figures/zh-cn_image_0000002549921589.png)
+![膨胀仅比较蒙版非零位置覆盖的像素，示例中心输出 9](../../figures/zh-cn_image_0000002549921589.png)
 
-此类函数支持的边界方式说明可参照[枚举类型](../common.md#枚举类型)的HmppiBorderType说明，但只支持**HMPP\_BORDER\_REPL**。
+此类函数支持的边界方式说明可参照[枚举类型](../common.md#枚举类型)的HmppiBorderType说明，但只支持**HMPPI\_BORDER\_REPL**。
 
 该函数调用流程如下：
 
@@ -723,13 +736,13 @@ dst =
 |--|--|--|--|
 |mask|指向蒙版的指针。|非空|输入|
 |maskSize|蒙版图像的大小（以像素为单位）。|maskSize.width∈(0,INT_MAX]，maskSize.height∈(0,INT_MAX]|输入|
-|anchor|锚点坐标。|anchor.x∈(0, maskSize.width-1]，anchor.y∈(0, maskSize.height-1]|输入|
+|anchor|锚点坐标。|anchor.x∈[0, maskSize.width-1]，anchor.y∈[0, maskSize.height-1]|输入|
 |src|指向源图像的指针。|非空|输入|
 |srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为src数据类型的字节整倍数|输入|
 |dst|指向目的向量的指针。|非空|输出|
 |dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为dst数据类型的字节整倍数|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|borderType|边界填充类型。|枚举，边界填充类型。HMPP_BORDER_REPL：边框从边缘像素复制而来。|输入|
+|borderType|边界填充类型。|枚举，边界填充类型。HMPPI_BORDER_REPL：边框从边缘像素复制而来。|输入|
 |policy（init函数中）|指向内存存储HmppiMorphGrayPolicy的指针的指针。|非空|输出|
 |policy（主函数中和release函数中）|指向HmppiMorphGrayPolicy结构体的指针。|非空|输入|
 
@@ -758,6 +771,10 @@ dst =
 **示例**
 
 ```c
+// 对灰度图像执行灰度膨胀，输出邻域运算的最大值。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 96
 #define DST_BUFFER_SIZE_T 64
 #define MASK_BUFFER_SIZE_T 12
@@ -776,6 +793,7 @@ void GrayDilateBorderExample()
     };
 
     uint8_t dst[DST_BUFFER_SIZE_T] = { 0 };
+    // 蒙版宽 4 列、高 3 行。srcWidth 和 dstWidth 是每行的元素数，乘以元素大小得到字节步长。
     HmppiSize maskSize = { 4, 3 };
     HmppiPoint anchor = { 0, 0 };
     int32_t mask[MASK_BUFFER_SIZE_T] = {
@@ -806,9 +824,6 @@ void GrayDilateBorderExample()
     }
 
     printf("result = %d \ndst = ", result);
-    if (result != HMPP_STS_NO_ERR) {
-        printf("result error: %d\n", result);
-    }
 
     for (int32_t i = 0; i < DST_BUFFER_SIZE_T; ++i) {
         if (i % dstWidth == 0) {
@@ -845,17 +860,17 @@ dst =
 
 ## GrayErodeBorder
 
-使用蒙版进行图像灰度腐蚀。灰度腐蚀就是求局部源图像与蒙版元素和的最小值的操作，运算符是“![](../../figures/zh-cn_formulaimage_0000002549921337.png)”，其定义如下：
+灰度腐蚀将邻域内的每个源像素值与对应位置的蒙版元素值相加，取这些和的最小值作为输出像素值。灰度腐蚀运算符是“![形态学腐蚀运算符 ⊖](../../figures/zh-cn_formulaimage_0000002549921337.png)”，其定义如下：
 
-![](../../figures/zh-cn_formulaimage_0000002518281590.png)
+![灰度腐蚀对图中邻域内各项之和取最小值](../../figures/zh-cn_formulaimage_0000002518281590.png)
 
-该公式表示用蒙版B来对图像A进行灰度腐蚀处理，其中B是一个蒙版。通过蒙版B与图像A进行卷积计算，扫描图像中的每一个像素点，计算B覆盖区域的像素点与B蒙版元素值和的最小值，并用这个最小值替换参考点指定的像素值实现灰度腐蚀。
+计算时，将蒙版 B 的参考点对准图像 A 中的当前像素。
 
 以下为接口输入输出图示：
 
-![](../../figures/zh-cn_image_0000002550041337.png)
+![腐蚀仅比较蒙版非零位置覆盖的像素，示例中心输出 1](../../figures/zh-cn_image_0000002550041337.png)
 
-此类函数支持的边界方式说明可参照[枚举类型](../common.md#枚举类型)的HmppiBorderType说明，但只支持**HMPP\_BORDER\_REPL**。
+此类函数支持的边界方式说明可参照[枚举类型](../common.md#枚举类型)的HmppiBorderType说明，但只支持**HMPPI\_BORDER\_REPL**。
 
 该函数调用流程如下：
 
@@ -889,13 +904,13 @@ dst =
 |--|--|--|--|
 |mask|指向蒙版的指针。|非空|输入|
 |maskSize|蒙版图像的大小（以像素为单位）。|maskSize.width∈(0,INT_MAX]，maskSize.height∈(0,INT_MAX]|输入|
-|anchor|锚点坐标。|anchor.x∈(0, maskSize.width-1]，anchor.y∈(0, maskSize.height-1]|输入|
+|anchor|锚点坐标。|anchor.x∈[0, maskSize.width-1]，anchor.y∈[0, maskSize.height-1]|输入|
 |src|指向源图像的指针。|非空|输入|
-|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为src数据类型的字节整倍数。|输入|
+|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为src数据类型的字节整倍数|输入|
 |dst|指向目的向量的指针。|非空|输出|
-|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为dst数据类型的字节整倍数。|输入|
+|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为dst数据类型的字节整倍数|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|borderType|边界填充类型。|枚举，边界填充类型。HMPP_BORDER_REPL：边框从边缘像素复制而来。|输入|
+|borderType|边界填充类型。|枚举，边界填充类型。HMPPI_BORDER_REPL：边框从边缘像素复制而来。|输入|
 |policy（init函数中）|指向内存存储HmppiMorphGrayPolicy的指针的指针。|非空|输出|
 |policy（主函数中和release函数中）|指向HmppiMorphGrayPolicy结构体的指针。|非空|输入|
 
@@ -924,6 +939,10 @@ dst =
 **示例**
 
 ```c
+// 对灰度图像执行灰度腐蚀，输出邻域运算的最小值。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 96
 #define DST_BUFFER_SIZE_T 64
 #define MASK_BUFFER_SIZE_T 12
@@ -942,6 +961,7 @@ void GrayErodeBorderExample()
     };
 
     uint8_t dst[DST_BUFFER_SIZE_T] = { 0 };
+    // 蒙版宽 4 列、高 3 行。srcWidth 和 dstWidth 是每行的元素数，乘以元素大小得到字节步长。
     HmppiSize maskSize = { 4, 3 };
     HmppiPoint anchor = { 0, 0 };
     int32_t mask[MASK_BUFFER_SIZE_T] = {
@@ -972,9 +992,6 @@ void GrayErodeBorderExample()
     }
 
     printf("result = %d \ndst = ", result);
-    if (result != HMPP_STS_NO_ERR) {
-        printf("result error: %d\n", result);
-    }
 
     for (int32_t i = 0; i < DST_BUFFER_SIZE_T; ++i) {
         if (i % dstWidth == 0) {
@@ -1013,13 +1030,13 @@ dst =
 
 使用蒙版进行图像黑帽操作，其默认蒙版元素全为非0有效。其定义如下：
 
-![](../../figures/zh-cn_formulaimage_0000002550041649.png)
+![黑帽结果等于闭运算结果减去源图像](../../figures/zh-cn_formulaimage_0000002550041649.png)
 
 该公式表示用蒙版B来对图像A进行黑帽处理。形态学中的黑帽操作表示闭操作（通过蒙版B对图像A执行闭操作）与源图像A的差。
 
 此类函数支持的边界方式说明可参照[枚举类型](../common.md#枚举类型)中HmppiBorderType的说明。
 
-同时支持混合填充方式：如HMPP\_BORDERREPL**|**HMPP\_BORDERINMEM\_TOP，表示上边界以HMPP\_BORDERINMEM方式填充，其余边界以HMPP\_BORDERREPL方式填充。
+同时支持混合填充方式：如HMPPI\_BORDER\_REPL**|**HMPPI\_BORDER\_IN\_MEM\_TOP，表示上边界以HMPPI\_BORDER\_IN\_MEM方式填充，其余边界以HMPPI\_BORDER\_REPL方式填充。
 
 该函数调用流程如下：
 
@@ -1096,12 +1113,14 @@ dst =
 |mask|指向蒙版的指针。|非空|输入|
 |maskSize|蒙版图像的大小（以像素为单位）。|maskSize.width∈(0,INT_MAX]，maskSize.height∈(0,INT_MAX]|输入|
 |src|指向源图像的指针。|非空|输入|
-|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为src数据类型的字节整倍数|输入|
+|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|正整数，且为src数据类型的字节整倍数|输入|
+|srcBitOffset|仅用于 1u 接口。源图像首个像素相对于行首的位偏移量，单位为位。|非负整数，偏移量与 roiSize.width 之和不能超过 srcStep × 8|输入|
 |dst|指向目的向量的指针。|非空|输出|
-|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为dst数据类型的字节整倍数|输入|
+|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|正整数，且为dst数据类型的字节整倍数|输入|
+|dstBitOffset|仅用于 1u 接口。目标图像首个像素相对于行首的位偏移量，单位为位。|非负整数，偏移量与 roiSize.width 之和不能超过 dstStep × 8|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|borderType|边界填充类型。|枚举，边界填充类型。HMPP_BORDER_DEFAULT：边框设置为HMPP_BORDER_CONST，填充值依据基础操作选用填充的固定值。HMPP_BORDER_REPL：边框从边缘像素复制而来。HMPP_BORDER_IN_MEM：边框是从内存中的源图像像素获得的。HMPP_BORDER_CONST：所有边框像素的值都设置为常数。HMPP_BORDER_MIRROR：边框像素从源图像边界像素镜像而来。还支持混合边框。|输入|
-|borderValue|常量值，分配给常量边框HMPP_BORDER_CONST的像素。|数据类型范围内的值|输入|
+|borderType|边界填充类型。|枚举，边界填充类型。HMPPI_BORDER_DEFAULT：边框设置为HMPPI_BORDER_CONST，填充值依据基础操作选用填充的固定值。HMPPI_BORDER_REPL：边框从边缘像素复制而来。HMPPI_BORDER_IN_MEM：边框是从内存中的源图像像素获得的。HMPPI_BORDER_CONST：所有边框像素的值都设置为常数。HMPPI_BORDER_MIRROR：边框像素从源图像边界像素镜像而来。还支持混合边框。|输入|
+|borderValue|常量值，分配给常量边框HMPPI_BORDER_CONST的像素。|数据类型范围内的值|输入|
 |policy（init函数中）|指向内存存储HmppiMorphAdvPolicy的指针的指针。|非空|输出|
 |policy（主函数中和release函数中）|指向HmppiMorphAdvPolicy结构体的指针。|非空|输入|
 
@@ -1116,23 +1135,27 @@ dst =
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|任何指定的指针为空。|
 |HMPP_STS_SIZE_ERR|roiSize或者maskSize的字段为零或负值。|
-|HMPP_STS_STEP_ERR|源或者目标Step中存在零或负值。|
+|HMPP_STS_STEP_ERR|行步长小于或等于 0。对 1u 接口，位偏移量为负，或位偏移量加 ROI 宽度超过对应行的总位数。位偏移量可以为 0。|
 |HMPP_STS_MALLOC_FAILED|Init函数中进行算法模型所需内存申请失败。|
 |HMPP_STS_NOT_EVEN_STEP_ERR|srcStep或者dstStep不为其图像所属数据类型的字节长度的整倍数。|
-|HMPP_STS_ROI_ERR|源或者目标图像的宽和高比roiSize的字段小。|
+|HMPP_STS_ROI_ERR|源或目标行不能容纳 ROI。当前 1u 实现还要求 srcStep 和 dstStep 的字节数均不小于 roiSize.width。|
 |HMPP_STS_BORDER_ERR|不支持的边界填充类型。|
 
 >![](../../public_sys-resources/icon-note.gif) **说明：** 
 >
 >- src不能和dst是同一数组，或内存重叠，否则可能导致结果错误。
->- 当使用**HMPP\_BORDER\_IN\_MEM**边界填充模式时，需保证入参的源图像有足够的额外数据以供计算使用，调用主函数时将src偏移最少offset长度，否则甚至可能产生崩溃等情况。offset需满足：
-> ![](../../figures/zh-cn_formulaimage_0000002518281896.png)
+>- 当使用**HMPPI\_BORDER\_IN\_MEM**边界填充模式时，需保证入参的源图像有足够的额外数据以供计算使用，调用主函数时将src偏移最少offset长度，否则甚至可能产生崩溃等情况。offset需满足：
+> ![源数据的起始偏移至少覆盖半个蒙版高度的行跨度和半个蒙版宽度的通道数据](../../figures/zh-cn_formulaimage_0000002518281896.png)
 > 其中T为源图像数据类型。
->- **1u\_C1R**类型接口不支持HMPP\_BORDER\_MIRROR模式，否则将返回HMPP\_STS\_BORDER\_ERR错误。
+>- **1u\_C1R**类型接口不支持HMPPI\_BORDER\_MIRROR模式，否则将返回HMPP\_STS\_BORDER\_ERR错误。
 
 **示例**
 
 ```c
+// 计算闭运算结果与原图的差，突出较暗细节。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 96
 #define DST_BUFFER_SIZE_T 64
 #define MASK_BUFFER_SIZE_T 12
@@ -1151,6 +1174,7 @@ void MorphBlackhatBorderExample()
     };
 
     int16_t dst[DST_BUFFER_SIZE_T] = { 0 };
+    // 蒙版宽 4 列、高 3 行。srcWidth 和 dstWidth 是每行的元素数，乘以元素大小得到字节步长。
     HmppiSize maskSize = { 4, 3 };
     uint8_t mask[MASK_BUFFER_SIZE_T] = {
         1, 0, 2, 3,
@@ -1162,8 +1186,6 @@ void MorphBlackhatBorderExample()
     const int32_t dstWidth = 8;
     int32_t srcStep = srcWidth * sizeof(int16_t);
     int32_t dstStep = dstWidth * sizeof(int16_t);
-    HmppDataType dataType = HMPP16S;
-    int32_t numChannels = 1;
     HmppiBorderType borderType = HMPPI_BORDER_REPL;
     int16_t borderValue = -100;
     HmppiMorphAdvPolicy *policy = NULL;
@@ -1183,9 +1205,6 @@ void MorphBlackhatBorderExample()
     }
 
     printf("result = %d \ndst = ", result);
-    if (result != HMPP_STS_NO_ERR) {
-        printf("result error: %d\n", result);
-    }
 
     for (int32_t i = 0; i < DST_BUFFER_SIZE_T; ++i) {
         if (i % dstWidth == 0) {
@@ -1222,15 +1241,15 @@ dst =
 
 ## MorphCloseBorder
 
-使用蒙版进行图像闭操作，其默认蒙版元素全为非0有效。运算符是“![](../../figures/zh-cn_formulaimage_0000002550041711.png)”，其定义如下：
+使用蒙版进行图像闭操作，其默认蒙版元素全为非0有效。运算符是“![形态学闭运算符 ●](../../figures/zh-cn_formulaimage_0000002550041711.png)”，其定义如下：
 
-![](../../figures/zh-cn_formulaimage_0000002549921717.png)
+![闭运算先膨胀，再用反射后的结构元素腐蚀](../../figures/zh-cn_formulaimage_0000002549921717.png)
 
 该公式表示用蒙版B来对图像A进行闭操作。形态学中的闭操作表示使用蒙版B对图像A进行膨胀操作后再对结果进行腐蚀操作。
 
 此类函数支持的边界方式说明可参照[枚举类型](../common.md#枚举类型)中HmppiBorderType的说明。
 
-同时支持混合填充方式：如HMPP\_BORDERREPL**|**HMPP\_BORDERINMEM\_TOP，表示上边界以HMPP\_BORDERINMEM方式填充，其余边界以HMPP\_BORDERREPL方式填充。
+同时支持混合填充方式：如HMPPI\_BORDER\_REPL**|**HMPPI\_BORDER\_IN\_MEM\_TOP，表示上边界以HMPPI\_BORDER\_IN\_MEM方式填充，其余边界以HMPPI\_BORDER\_REPL方式填充。
 
 该函数调用流程如下：
 
@@ -1307,12 +1326,14 @@ dst =
 |mask|指向蒙版的指针。|非空|输入|
 |maskSize|蒙版图像的大小（以像素为单位）。|maskSize.width∈(0,INT_MAX]，maskSize.height∈(0,INT_MAX]|输入|
 |src|指向源图像的指针。|非空|输入|
-|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为src数据类型的字节整倍数|输入|
+|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|正整数，且为src数据类型的字节整倍数|输入|
+|srcBitOffset|仅用于 1u 接口。源图像首个像素相对于行首的位偏移量，单位为位。|非负整数，偏移量与 roiSize.width 之和不能超过 srcStep × 8|输入|
 |dst|指向目的向量的指针。|非空|输出|
-|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为dst数据类型的字节整倍数|输入|
+|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|正整数，且为dst数据类型的字节整倍数|输入|
+|dstBitOffset|仅用于 1u 接口。目标图像首个像素相对于行首的位偏移量，单位为位。|非负整数，偏移量与 roiSize.width 之和不能超过 dstStep × 8|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|borderType|边界填充类型。|枚举，边界填充类型。HMPP_BORDER_DEFAULT：边框设置为HMPP_BORDER_CONST，填充值依据基础操作选用填充的固定值。HMPP_BORDER_REPL：边框从边缘像素复制而来。HMPP_BORDER_IN_MEM：边框是从内存中的源图像像素获得的。HMPP_BORDER_CONST：所有边框像素的值都设置为常数。HMPP_BORDER_MIRROR：边框像素从源图像边界像素镜像而来。还支持混合边框。|输入|
-|borderValue|常量值，分配给常量边框HMPP_BORDER_CONST的像素。|数据类型范围内的值|输入|
+|borderType|边界填充类型。|枚举，边界填充类型。HMPPI_BORDER_DEFAULT：边框设置为HMPPI_BORDER_CONST，填充值依据基础操作选用填充的固定值。HMPPI_BORDER_REPL：边框从边缘像素复制而来。HMPPI_BORDER_IN_MEM：边框是从内存中的源图像像素获得的。HMPPI_BORDER_CONST：所有边框像素的值都设置为常数。HMPPI_BORDER_MIRROR：边框像素从源图像边界像素镜像而来。还支持混合边框。|输入|
+|borderValue|常量值，分配给常量边框HMPPI_BORDER_CONST的像素。|数据类型范围内的值|输入|
 |policy（init函数中）|指向内存存储HmppiMorphAdvPolicy的指针的指针。|非空|输出|
 |policy（主函数中和release函数中）|指向HmppiMorphAdvPolicy结构体的指针。|非空|输入|
 
@@ -1327,23 +1348,27 @@ dst =
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|任何指定的指针为空。|
 |HMPP_STS_SIZE_ERR|roiSize或者maskSize的字段为零或负值。|
-|HMPP_STS_STEP_ERR|源或者目标Step中存在零或负值。|
+|HMPP_STS_STEP_ERR|行步长小于或等于 0。对 1u 接口，位偏移量为负，或位偏移量加 ROI 宽度超过对应行的总位数。位偏移量可以为 0。|
 |HMPP_STS_MALLOC_FAILED|Init函数中进行算法模型所需内存申请失败。|
 |HMPP_STS_NOT_EVEN_STEP_ERR|srcStep或者dstStep不为其图像所属数据类型的字节长度的整倍数。|
-|HMPP_STS_ROI_ERR|源或者目标图像的宽和高比roiSize的字段小。|
+|HMPP_STS_ROI_ERR|源或目标行不能容纳 ROI。当前 1u 实现还要求 srcStep 和 dstStep 的字节数均不小于 roiSize.width。|
 |HMPP_STS_BORDER_ERR|不支持的边界填充类型。|
 
 >![](../../public_sys-resources/icon-note.gif) **说明：** 
 >
 >- src不能和dst是同一数组，或内存重叠，否则可能导致结果错误。
->- 当使用**HMPP\_BORDER\_IN\_MEM**边界填充模式时，需保证入参的源图像有足够的额外数据以供计算使用，调用主函数时将src偏移最少offset长度，否则甚至可能产生崩溃等情况。offset需满足：
-> ![](../../figures/zh-cn_formulaimage_0000002518281956.png)
+>- 当使用**HMPPI\_BORDER\_IN\_MEM**边界填充模式时，需保证入参的源图像有足够的额外数据以供计算使用，调用主函数时将src偏移最少offset长度，否则甚至可能产生崩溃等情况。offset需满足：
+> ![源数据的起始偏移至少覆盖半个蒙版高度的行跨度和半个蒙版宽度的通道数据](../../figures/zh-cn_formulaimage_0000002518281956.png)
 > 其中T为源图像数据类型。
->- **1u\_C1R**类型接口不支持HMPP\_BORDER\_MIRROR模式，否则将返回HMPP\_STS\_BORDER\_ERR错误。
+>- **1u\_C1R**类型接口不支持HMPPI\_BORDER\_MIRROR模式，否则将返回HMPP\_STS\_BORDER\_ERR错误。
 
 **示例**
 
 ```c
+// 先膨胀再腐蚀，填补较小的暗区域。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 96
 #define DST_BUFFER_SIZE_T 64
 #define MASK_BUFFER_SIZE_T 12
@@ -1362,6 +1387,7 @@ void MorphCloseBorderExample()
     };
 
     int16_t dst[DST_BUFFER_SIZE_T] = { 0 };
+    // 蒙版宽 4 列、高 3 行。srcWidth 和 dstWidth 是每行的元素数，乘以元素大小得到字节步长。
     HmppiSize maskSize = { 4, 3 };
     uint8_t mask[MASK_BUFFER_SIZE_T] = {
         1, 0, 2, 3,
@@ -1373,8 +1399,6 @@ void MorphCloseBorderExample()
     const int32_t dstWidth = 8;
     int32_t srcStep = srcWidth * sizeof(int16_t);
     int32_t dstStep = dstWidth * sizeof(int16_t);
-    HmppDataType dataType = HMPP16S;
-    int32_t numChannels = 1;
     HmppiBorderType borderType = HMPPI_BORDER_REPL;
     int16_t borderValue = -100;
     HmppiMorphAdvPolicy *policy = NULL;
@@ -1394,9 +1418,6 @@ void MorphCloseBorderExample()
     }
 
     printf("result = %d \ndst = ", result);
-    if (result != HMPP_STS_NO_ERR) {
-        printf("result error: %d\n", result);
-    }
 
     for (int32_t i = 0; i < DST_BUFFER_SIZE_T; ++i) {
         if (i % dstWidth == 0) {
@@ -1435,13 +1456,13 @@ dst =
 
 使用蒙版计算图像的梯度，其默认蒙版元素全为非0有效。其定义如下：
 
-![](../../figures/zh-cn_formulaimage_0000002518441490.png)
+![形态学梯度等于膨胀结果减去腐蚀结果](../../figures/zh-cn_formulaimage_0000002518441490.png)
 
 该公式表示用蒙版B来计算图像A的梯度。形态学中梯度的计算表示从源图像A的膨胀操作中减去源图像A的腐蚀操作的结果。
 
 此类函数支持的边界方式说明可参照[枚举类型](../common.md#枚举类型)中HmppiBorderType的说明。
 
-同时支持混合填充方式：如HMPP\_BORDERREPL**|**HMPP\_BORDERINMEM\_TOP，表示上边界以HMPP\_BORDERINMEM方式填充，其余边界以HMPP\_BORDERREPL方式填充。
+同时支持混合填充方式：如HMPPI\_BORDER\_REPL**|**HMPPI\_BORDER\_IN\_MEM\_TOP，表示上边界以HMPPI\_BORDER\_IN\_MEM方式填充，其余边界以HMPPI\_BORDER\_REPL方式填充。
 
 该函数调用流程如下：
 
@@ -1518,12 +1539,14 @@ dst =
 |mask|指向蒙版的指针。|非空|输入|
 |maskSize|蒙版图像的大小（以像素为单位）。|maskSize.width∈(0,INT_MAX]，maskSize.height∈(0,INT_MAX]|输入|
 |src|指向源图像的指针。|非空|输入|
-|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为src数据类型的字节整倍数|输入|
+|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|正整数，且为src数据类型的字节整倍数|输入|
+|srcBitOffset|仅用于 1u 接口。源图像首个像素相对于行首的位偏移量，单位为位。|非负整数，偏移量与 roiSize.width 之和不能超过 srcStep × 8|输入|
 |dst|指向目的向量的指针。|非空|输出|
-|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为dst数据类型的字节整倍数|输入|
+|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|正整数，且为dst数据类型的字节整倍数|输入|
+|dstBitOffset|仅用于 1u 接口。目标图像首个像素相对于行首的位偏移量，单位为位。|非负整数，偏移量与 roiSize.width 之和不能超过 dstStep × 8|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|borderType|边界填充类型。|枚举，边界填充类型。HMPP_BORDER_DEFAULT：边框设置为HMPP_BORDER_CONST，填充值依据基础操作选用填充的固定值。HMPP_BORDER_REPL：边框从边缘像素复制而来。HMPP_BORDER_IN_MEM：边框是从内存中的源图像像素获得的。HMPP_BORDER_CONST：所有边框像素的值都设置为常数。HMPP_BORDER_MIRROR：边框像素从源图像边界像素镜像而来。还支持混合边框。|输入|
-|borderValue|常量值，分配给常量边框HMPP_BORDER_CONST的像素。|数据类型范围内的值|输入|
+|borderType|边界填充类型。|枚举，边界填充类型。HMPPI_BORDER_DEFAULT：边框设置为HMPPI_BORDER_CONST，填充值依据基础操作选用填充的固定值。HMPPI_BORDER_REPL：边框从边缘像素复制而来。HMPPI_BORDER_IN_MEM：边框是从内存中的源图像像素获得的。HMPPI_BORDER_CONST：所有边框像素的值都设置为常数。HMPPI_BORDER_MIRROR：边框像素从源图像边界像素镜像而来。还支持混合边框。|输入|
+|borderValue|常量值，分配给常量边框HMPPI_BORDER_CONST的像素。|数据类型范围内的值|输入|
 |policy（init函数中）|指向内存存储HmppiMorphAdvPolicy的指针的指针。|非空|输出|
 |policy（主函数中和release函数中）|指向HmppiMorphAdvPolicy结构体的指针。|非空|输入|
 
@@ -1538,23 +1561,27 @@ dst =
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|任何指定的指针为空。|
 |HMPP_STS_SIZE_ERR|roiSize或者maskSize的字段为零或负值。|
-|HMPP_STS_STEP_ERR|srcStep或者dstStep中存在零或负值。|
+|HMPP_STS_STEP_ERR|行步长小于或等于 0。对 1u 接口，位偏移量为负，或位偏移量加 ROI 宽度超过对应行的总位数。位偏移量可以为 0。|
 |HMPP_STS_MALLOC_FAILED|Init函数中进行算法模型所需内存申请失败。|
 |HMPP_STS_NOT_EVEN_STEP_ERR|srcStep或者dstStep不为其图像所属数据类型的字节长度的整倍数。|
-|HMPP_STS_ROI_ERR|源或者目标图像的宽和高比roiSize的字段小。|
+|HMPP_STS_ROI_ERR|源或目标行不能容纳 ROI。当前 1u 实现还要求 srcStep 和 dstStep 的字节数均不小于 roiSize.width。|
 |HMPP_STS_BORDER_ERR|不支持的边界填充类型。|
 
 >![](../../public_sys-resources/icon-note.gif) **说明：** 
 >
 >- src不能和dst是同一数组，或内存重叠，否则可能导致结果错误。
->- 当使用**HMPP\_BORDER\_IN\_MEM**边界填充模式时，需保证入参的源图像有足够的额外数据以供计算使用，调用主函数时将src偏移最少offset长度，否则甚至可能产生崩溃等情况。offset需满足：
-> ![](../../figures/zh-cn_formulaimage_0000002550041343.png)
+>- 当使用**HMPPI\_BORDER\_IN\_MEM**边界填充模式时，需保证入参的源图像有足够的额外数据以供计算使用，调用主函数时将src偏移最少offset长度，否则甚至可能产生崩溃等情况。offset需满足：
+> ![源数据的起始偏移至少覆盖半个蒙版高度的行跨度和半个蒙版宽度的通道数据](../../figures/zh-cn_formulaimage_0000002550041343.png)
 > 其中T为源图像数据类型。
->- **1u\_C1R**类型接口不支持HMPP\_BORDER\_MIRROR模式，否则将返回HMPP\_STS\_BORDER\_ERR错误。
+>- **1u\_C1R**类型接口不支持HMPPI\_BORDER\_MIRROR模式，否则将返回HMPP\_STS\_BORDER\_ERR错误。
 
 **示例**
 
 ```c
+// 计算膨胀与腐蚀结果之差，突出轮廓。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 96
 #define DST_BUFFER_SIZE_T 64
 #define MASK_BUFFER_SIZE_T 12
@@ -1573,6 +1600,7 @@ void MorphGradientBorderExample()
     };
 
     int16_t dst[DST_BUFFER_SIZE_T] = { 0 };
+    // 蒙版宽 4 列、高 3 行。srcWidth 和 dstWidth 是每行的元素数，乘以元素大小得到字节步长。
     HmppiSize maskSize = { 4, 3 };
     uint8_t mask[MASK_BUFFER_SIZE_T] = {
         1, 0, 2, 3,
@@ -1584,8 +1612,6 @@ void MorphGradientBorderExample()
     const int32_t dstWidth = 8;
     int32_t srcStep = srcWidth * sizeof(int16_t);
     int32_t dstStep = dstWidth * sizeof(int16_t);
-    HmppDataType dataType = HMPP16S;
-    int32_t numChannels = 1;
     HmppiBorderType borderType = HMPPI_BORDER_REPL;
     int16_t borderValue = -100;
     HmppiMorphAdvPolicy *policy = NULL;
@@ -1605,9 +1631,6 @@ void MorphGradientBorderExample()
     }
 
     printf("result = %d \ndst = ", result);
-    if (result != HMPP_STS_NO_ERR) {
-        printf("result error: %d\n", result);
-    }
 
     for (int32_t i = 0; i < DST_BUFFER_SIZE_T; ++i) {
         if (i % dstWidth == 0) {
@@ -1644,15 +1667,15 @@ dst =
 
 ## MorphOpenBorder
 
-使用蒙版进行图像开操作，其默认蒙版元素全为非0有效。运算符是“![](../../figures/zh-cn_formulaimage_0000002518281604.png)”，其定义如下：
+使用蒙版进行图像开操作，其默认蒙版元素全为非0有效。运算符是“![形态学开运算符 ○](../../figures/zh-cn_formulaimage_0000002518281604.png)”，其定义如下：
 
-![](../../figures/zh-cn_formulaimage_0000002518441512.png)
+![开运算先腐蚀，再用反射后的结构元素膨胀](../../figures/zh-cn_formulaimage_0000002518441512.png)
 
 该公式表示用蒙版B来对图像A进行开处理。形态学中的开操作表示使用蒙版B对图像A进行腐蚀操作后再对结果进行膨胀操作。
 
 此类函数支持的边界方式说明可参照[枚举类型](../common.md#枚举类型)中HmppiBorderType的说明。
 
-同时支持混合填充方式：如HMPP\_BORDERREPL**|**HMPP\_BORDERINMEM\_TOP，表示上边界以HMPP\_BORDERINMEM方式填充，其余边界以HMPP\_BORDERREPL方式填充。
+同时支持混合填充方式：如HMPPI\_BORDER\_REPL**|**HMPPI\_BORDER\_IN\_MEM\_TOP，表示上边界以HMPPI\_BORDER\_IN\_MEM方式填充，其余边界以HMPPI\_BORDER\_REPL方式填充。
 
 该函数调用流程如下：
 
@@ -1702,7 +1725,7 @@ dst =
 
     HmppResult HMPPI\_MorphOpenBorder\_32f\_C4R\(const float \*src, int32\_t srcStep, float \*dst, int32\_t dstStep, HmppiSize roiSize, HmppiBorderType borderType, const float borderValue\[4\], const HmppiMorphAdvPolicy \*policy\);
 
-- **释放内存操作：**
+- **释放内存操作**：
 
     HmppResult HMPPI\_MorphAdvRelease\_1u\_C1R\(HmppiMorphAdvPolicy \*policy\);
 
@@ -1729,12 +1752,14 @@ dst =
 |mask|指向蒙版的指针。|非空|输入|
 |maskSize|蒙版图像的大小（以像素为单位）。|maskSize.width∈(0,INT_MAX]，maskSize.height∈(0,INT_MAX]|输入|
 |src|指向源图像的指针。|非空|输入|
-|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为src数据类型的字节整倍数|输入|
+|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|正整数，且为src数据类型的字节整倍数|输入|
+|srcBitOffset|仅用于 1u 接口。源图像首个像素相对于行首的位偏移量，单位为位。|非负整数，偏移量与 roiSize.width 之和不能超过 srcStep × 8|输入|
 |dst|指向目的向量的指针。|非空|输出|
-|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为dst数据类型的字节整倍数|输入|
+|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|正整数，且为dst数据类型的字节整倍数|输入|
+|dstBitOffset|仅用于 1u 接口。目标图像首个像素相对于行首的位偏移量，单位为位。|非负整数，偏移量与 roiSize.width 之和不能超过 dstStep × 8|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|borderType|边界填充类型。|枚举，边界填充类型。HMPP_BORDER_DEFAULT：边框设置为HMPP_BORDER_CONST，填充值依据基础操作选用填充的固定值。HMPP_BORDER_REPL：边框从边缘像素复制而来。HMPP_BORDER_IN_MEM：边框是从内存中的源图像像素获得的。HMPP_BORDER_CONST：所有边框像素的值都设置为常数。HMPP_BORDER_MIRROR：边框像素从源图像边界像素镜像而来。还支持混合边框。|输入|
-|borderValue|常量值，分配给常量边框HMPP_BORDER_CONST的像素。|数据类型范围内的值|输入|
+|borderType|边界填充类型。|枚举，边界填充类型。HMPPI_BORDER_DEFAULT：边框设置为HMPPI_BORDER_CONST，填充值依据基础操作选用填充的固定值。HMPPI_BORDER_REPL：边框从边缘像素复制而来。HMPPI_BORDER_IN_MEM：边框是从内存中的源图像像素获得的。HMPPI_BORDER_CONST：所有边框像素的值都设置为常数。HMPPI_BORDER_MIRROR：边框像素从源图像边界像素镜像而来。还支持混合边框。|输入|
+|borderValue|常量值，分配给常量边框HMPPI_BORDER_CONST的像素。|数据类型范围内的值|输入|
 |policy（init函数中）|指向内存存储HmppiMorphAdvPolicy的指针的指针。|非空|输出|
 |policy（主函数中和release函数中）|指向HmppiMorphAdvPolicy结构体的指针。|非空|输入|
 
@@ -1749,23 +1774,27 @@ dst =
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|任何指定的指针为空。|
 |HMPP_STS_SIZE_ERR|roiSize或者maskSize的字段为零或负值。|
-|HMPP_STS_STEP_ERR|源或者目标Step中存在零或负值。|
+|HMPP_STS_STEP_ERR|行步长小于或等于 0。对 1u 接口，位偏移量为负，或位偏移量加 ROI 宽度超过对应行的总位数。位偏移量可以为 0。|
 |HMPP_STS_MALLOC_FAILED|Init函数中进行算法模型所需内存申请失败。|
 |HMPP_STS_NOT_EVEN_STEP_ERR|srcStep或者dstStep不为其图像所属数据类型的字节长度的整倍数。|
-|HMPP_STS_ROI_ERR|源或者目标图像的宽和高比roiSize的字段小。|
+|HMPP_STS_ROI_ERR|源或目标行不能容纳 ROI。当前 1u 实现还要求 srcStep 和 dstStep 的字节数均不小于 roiSize.width。|
 |HMPP_STS_BORDER_ERR|不支持的边界填充类型。|
 
 >![](../../public_sys-resources/icon-note.gif) **说明：** 
 >
 >- src不能和dst是同一数组，或内存重叠，否则可能导致结果错误。
->- 当使用**HMPP\_BORDER\_IN\_MEM**边界填充模式时，需保证入参的源图像有足够的额外数据以供计算使用，调用主函数时将src偏移最少offset长度，否则甚至可能产生崩溃等情况。offset需满足：
-> ![](../../figures/zh-cn_formulaimage_0000002550041347.png)
+>- 当使用**HMPPI\_BORDER\_IN\_MEM**边界填充模式时，需保证入参的源图像有足够的额外数据以供计算使用，调用主函数时将src偏移最少offset长度，否则甚至可能产生崩溃等情况。offset需满足：
+> ![源数据的起始偏移至少覆盖半个蒙版高度的行跨度和半个蒙版宽度的通道数据](../../figures/zh-cn_formulaimage_0000002550041347.png)
 > 其中T为源图像数据类型。
->- **1u\_C1R**类型接口不支持HMPP\_BORDER\_MIRROR模式，否则将返回HMPP\_STS\_BORDER\_ERR错误。
+>- **1u\_C1R**类型接口不支持HMPPI\_BORDER\_MIRROR模式，否则将返回HMPP\_STS\_BORDER\_ERR错误。
 
 **示例**
 
 ```c
+// 先腐蚀再膨胀，去除较小的亮区域。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 96
 #define DST_BUFFER_SIZE_T 64
 #define MASK_BUFFER_SIZE_T 12
@@ -1784,6 +1813,7 @@ void MorphOpenBorderExample()
     };
 
     int16_t dst[DST_BUFFER_SIZE_T] = { 0 };
+    // 蒙版宽 4 列、高 3 行。srcWidth 和 dstWidth 是每行的元素数，乘以元素大小得到字节步长。
     HmppiSize maskSize = { 4, 3 };
     uint8_t mask[MASK_BUFFER_SIZE_T] = {
         1, 0, 2, 3,
@@ -1795,8 +1825,6 @@ void MorphOpenBorderExample()
     const int32_t dstWidth = 8;
     int32_t srcStep = srcWidth * sizeof(int16_t);
     int32_t dstStep = dstWidth * sizeof(int16_t);
-    HmppDataType dataType = HMPP16S;
-    int32_t numChannels = 1;
     HmppiBorderType borderType = HMPPI_BORDER_REPL;
     int16_t borderValue = -100;
     HmppiMorphAdvPolicy *policy = NULL;
@@ -1816,9 +1844,6 @@ void MorphOpenBorderExample()
     }
 
     printf("result = %d \ndst = ", result);
-    if (result != HMPP_STS_NO_ERR) {
-        printf("result error: %d\n", result);
-    }
 
     for (int32_t i = 0; i < DST_BUFFER_SIZE_T; ++i) {
         if (i % dstWidth == 0) {
@@ -1857,13 +1882,13 @@ dst =
 
 使用蒙版进行图像顶帽操作，其默认蒙版元素全为非0有效。其定义如下：
 
-![](../../figures/zh-cn_formulaimage_0000002518281860.png)
+![顶帽结果等于源图像减去开运算结果](../../figures/zh-cn_formulaimage_0000002518281860.png)
 
-该公式表示用蒙版B来对图像A进行顶帽处理。形态学中的顶帽操作表示开操作（通过蒙版B对图像A执行开操作）与源图像A的差。
+该公式表示用蒙版B来对图像A进行顶帽处理。形态学中的顶帽操作表示源图像A与开操作（通过蒙版B对图像A执行开操作）的差。
 
 此类函数支持的边界方式说明可参照[枚举类型](../common.md#枚举类型)中HmppiBorderType的说明。
 
-同时支持混合填充方式：如HMPP\_BORDERREPL**|**HMPP\_BORDERINMEM\_TOP，表示上边界以HMPP\_BORDERINMEM方式填充，其余边界以HMPP\_BORDERREPL方式填充。
+同时支持混合填充方式：如HMPPI\_BORDER\_REPL**|**HMPPI\_BORDER\_IN\_MEM\_TOP，表示上边界以HMPPI\_BORDER\_IN\_MEM方式填充，其余边界以HMPPI\_BORDER\_REPL方式填充。
 
 该函数调用流程如下：
 
@@ -1940,12 +1965,14 @@ dst =
 |mask|指向蒙版的指针。|非空|输入|
 |maskSize|蒙版图像的大小（以像素为单位）。|maskSize.width∈(0,INT_MAX]，maskSize.height∈(0,INT_MAX]|输入|
 |src|指向源图像的指针。|非空|输入|
-|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为src数据类型的字节整倍数|输入|
+|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|正整数，且为src数据类型的字节整倍数|输入|
+|srcBitOffset|仅用于 1u 接口。源图像首个像素相对于行首的位偏移量，单位为位。|非负整数，偏移量与 roiSize.width 之和不能超过 srcStep × 8|输入|
 |dst|指向目的向量的指针。|非空|输出|
-|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为dst数据类型的字节整倍数|输入|
+|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|正整数，且为dst数据类型的字节整倍数|输入|
+|dstBitOffset|仅用于 1u 接口。目标图像首个像素相对于行首的位偏移量，单位为位。|非负整数，偏移量与 roiSize.width 之和不能超过 dstStep × 8|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|borderType|边界填充类型。|枚举，边界填充类型。HMPP_BORDER_DEFAULT：边框设置为HMPP_BORDER_CONST，填充值依据基础操作选用填充的固定值。HMPP_BORDER_REPL：边框从边缘像素复制而来。HMPP_BORDER_IN_MEM：边框是从内存中的源图像像素获得的。HMPP_BORDER_CONST：所有边框像素的值都设置为常数。HMPP_BORDER_MIRROR：边框像素从源图像边界像素镜像而来。还支持混合边框。|输入|
-|borderValue|常量值，分配给常量边框HMPP_BORDER_CONST的像素。|数据类型范围内的值|输入|
+|borderType|边界填充类型。|枚举，边界填充类型。HMPPI_BORDER_DEFAULT：边框设置为HMPPI_BORDER_CONST，填充值依据基础操作选用填充的固定值。HMPPI_BORDER_REPL：边框从边缘像素复制而来。HMPPI_BORDER_IN_MEM：边框是从内存中的源图像像素获得的。HMPPI_BORDER_CONST：所有边框像素的值都设置为常数。HMPPI_BORDER_MIRROR：边框像素从源图像边界像素镜像而来。还支持混合边框。|输入|
+|borderValue|常量值，分配给常量边框HMPPI_BORDER_CONST的像素。|数据类型范围内的值|输入|
 |policy（init函数中）|指向内存存储HmppiMorphAdvPolicy的指针的指针。|非空|输出|
 |policy（主函数中和release函数中）|指向HmppiMorphAdvPolicy结构体的指针。|非空|输入|
 
@@ -1960,23 +1987,27 @@ dst =
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|任何指定的指针为空。|
 |HMPP_STS_SIZE_ERR|roiSize或者maskSize的字段为零或负值。|
-|HMPP_STS_STEP_ERR|源或者目标Step中存在零或负值。|
+|HMPP_STS_STEP_ERR|行步长小于或等于 0。对 1u 接口，位偏移量为负，或位偏移量加 ROI 宽度超过对应行的总位数。位偏移量可以为 0。|
 |HMPP_STS_MALLOC_FAILED|Init函数中进行算法模型所需内存申请失败。|
 |HMPP_STS_NOT_EVEN_STEP_ERR|srcStep或者dstStep不为其图像所属数据类型的字节长度的整倍数。|
-|HMPP_STS_ROI_ERR|源或者目标图像的宽和高比roiSize的字段小。|
+|HMPP_STS_ROI_ERR|源或目标行不能容纳 ROI。当前 1u 实现还要求 srcStep 和 dstStep 的字节数均不小于 roiSize.width。|
 |HMPP_STS_BORDER_ERR|不支持的边界填充类型。|
 
 >![](../../public_sys-resources/icon-note.gif) **说明：** 
 >
 >- src不能和dst是同一数组，或内存重叠，否则可能导致结果错误。
->- 当使用**HMPP\_BORDER\_IN\_MEM**边界填充模式时，需保证入参的源图像有足够的额外数据以供计算使用，调用主函数时将src偏移最少offset长度，否则甚至可能产生崩溃等情况。offset需满足：
-> ![](../../figures/zh-cn_formulaimage_0000002518441768.png)
+>- 当使用**HMPPI\_BORDER\_IN\_MEM**边界填充模式时，需保证入参的源图像有足够的额外数据以供计算使用，调用主函数时将src偏移最少offset长度，否则甚至可能产生崩溃等情况。offset需满足：
+> ![源数据的起始偏移至少覆盖半个蒙版高度的行跨度和半个蒙版宽度的通道数据](../../figures/zh-cn_formulaimage_0000002518441768.png)
 > 其中T为源图像数据类型。
->- **1u\_C1R**类型接口不支持HMPP\_BORDER\_MIRROR模式，否则将返回HMPP\_STS\_BORDER\_ERR错误。
+>- **1u\_C1R**类型接口不支持HMPPI\_BORDER\_MIRROR模式，否则将返回HMPP\_STS\_BORDER\_ERR错误。
 
 **示例**
 
 ```c
+// 计算原图与开运算结果的差，突出较亮细节。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 96
 #define DST_BUFFER_SIZE_T 64
 #define MASK_BUFFER_SIZE_T 12
@@ -1995,6 +2026,7 @@ void MorphTophatBorderExample()
     };
 
     int16_t dst[DST_BUFFER_SIZE_T] = { 0 };
+    // 蒙版宽 4 列、高 3 行。srcWidth 和 dstWidth 是每行的元素数，乘以元素大小得到字节步长。
     HmppiSize maskSize = { 4, 3 };
     uint8_t mask[MASK_BUFFER_SIZE_T] = {
         1, 0, 2, 3,
@@ -2006,8 +2038,6 @@ void MorphTophatBorderExample()
     const int32_t dstWidth = 8;
     int32_t srcStep = srcWidth * sizeof(int16_t);
     int32_t dstStep = dstWidth * sizeof(int16_t);
-    HmppDataType dataType = HMPP16S;
-    int32_t numChannels = 1;
     HmppiBorderType borderType = HMPPI_BORDER_REPL;
     int16_t borderValue = -100;
     HmppiMorphAdvPolicy *policy = NULL;
@@ -2027,9 +2057,6 @@ void MorphTophatBorderExample()
     }
 
     printf("result = %d \ndst = ", result);
-    if (result != HMPP_STS_NO_ERR) {
-        printf("result error: %d\n", result);
-    }
 
     for (int32_t i = 0; i < DST_BUFFER_SIZE_T; ++i) {
         if (i % dstWidth == 0) {
@@ -2092,7 +2119,7 @@ dst =
 
     HmppResult HMPPI\_MorphReconstructDilate\_32f\_C1IR\(const float \*src, int32\_t srcStep, float \*dst, int32\_t dstStep, HmppiSize roiSize, float \*buffer, HmppiNorm Norm\);
 
-- **释放内存操作：**
+- **释放内存操作**：
 
     HmppResult HMPPI\_MorphReconstructRelease\_8u\(uint8\_t \*buffer\);
 
@@ -2103,13 +2130,13 @@ dst =
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
 |dataType|源图像的数据类型（目标图像同源图像）。|枚举，数据类型。支持HMPP8U、HMPP16U、HMPP32F和HMPP64F。|输入|
-|numChannels|源图像的通道数（目标图像同源图像）。|仅支持1、3和4通道。|输入|
+|numChannels|源图像的通道数（目标图像同源图像）。|仅支持1、3和4通道|输入|
 |src|指向源图像的指针。|非空|输入|
-|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为src数据类型的字节整倍数。|输入|
+|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为src数据类型的字节整倍数|输入|
 |dst|指向目的向量的指针。|非空|输出|
-|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为dst数据类型的字节整倍数。|输入|
+|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为dst数据类型的字节整倍数|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|Norm|蒙版标准类型。|HMPP_NORMINF：无穷范数，8连通，3x3矩形掩码。HMPP_NORML1：L1标准，4连通，3x3交叉蒙版。|输入|
+|Norm|蒙版标准类型。|HMPP_NORMINF：无穷范数，8连通，3x3矩形蒙版。HMPP_NORML1：L1范数，4连通，3x3交叉蒙版。|输入|
 |buffer（init函数中）|指向辅助内存buffer的指针的指针。|非空|输出|
 |buffer（主函数中和release函数中）|指向辅助内存buffer的指针。|非空|输入|
 
@@ -2123,7 +2150,7 @@ dst =
 |错误码|描述|
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|任何指定的指针为空。|
-|HMPP_STS_SIZE_ERR|roiSize或者maskSize的字段为零或负值。|
+|HMPP_STS_SIZE_ERR|roiSize 的宽或高为零或负值。|
 |HMPP_STS_NOT_SUPPORTED_MODE_ERR|初始化不支持的数据类型。|
 |HMPP_STS_NUMCHANNELS_ERR|初始化不支持的通道数。|
 |HMPP_STS_STEP_ERR|源或者目标Step中存在零或负值。|
@@ -2138,9 +2165,12 @@ dst =
 **示例**
 
 ```c
+// 在源图像约束下对标记图像做膨胀重建，原地更新结果。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 96
 #define DST_BUFFER_SIZE_T 64
-#define MASK_BUFFER_SIZE_T 12
 void MorphReconstructDilateExample()
 {
     HmppiSize roiSize = { 4, 4 };
@@ -2156,13 +2186,6 @@ void MorphReconstructDilateExample()
     };
 
     uint16_t dst[DST_BUFFER_SIZE_T] = { 0 };
-    HmppiSize maskSize = { 4, 3 };
-    uint8_t mask[MASK_BUFFER_SIZE_T] = {
-        1, 0, 2, 3,
-        5, 1, 1, 0,
-        0, 2, 0, 6,
-    };
-
     const int32_t srcWidth = 12;
     const int32_t dstWidth = 8;
     int32_t srcStep = srcWidth * sizeof(int16_t);
@@ -2187,9 +2210,6 @@ void MorphReconstructDilateExample()
     }
 
     printf("result = %d \ndst = ", result);
-    if (result != HMPP_STS_NO_ERR) {
-        printf("result error: %d\n", result);
-    }
 
     for (int32_t i = 0; i < DST_BUFFER_SIZE_T; ++i) {
         if (i % dstWidth == 0) {
@@ -2265,11 +2285,11 @@ dst =
 |dataType|源图像的数据类型（目标图像同源图像）。|枚举，数据类型。支持HMPP8U、HMPP16U、HMPP32F和HMPP64F。|输入|
 |numChannels|源图像的通道数（目标图像同源图像）。|仅支持1、3和4通道|输入|
 |src|指向源图像的指针。|非空|输入|
-|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为src数据类型的字节整倍数。|输入|
+|srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为src数据类型的字节整倍数|输入|
 |dst|指向目的向量的指针。|非空|输出|
-|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为dst数据类型的字节整倍数。|输入|
+|dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数，且为dst数据类型的字节整倍数|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|Norm|蒙版标准类型。|HMPP_NORMINF：无穷范数，8连通，3x3矩形掩码。HMPP_NORML1：L1标准，4连通，3x3交叉蒙版。|输入|
+|Norm|蒙版标准类型。|HMPP_NORMINF：无穷范数，8连通，3x3矩形蒙版。HMPP_NORML1：L1范数，4连通，3x3交叉蒙版。|输入|
 |buffer（init函数中）|指向辅助内存buffer的指针的指针。|非空|输出|
 |buffer（主函数中和release函数中）|指向辅助内存buffer的指针。|非空|输入|
 
@@ -2283,7 +2303,7 @@ dst =
 |错误码|描述|
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|任何指定的指针为空。|
-|HMPP_STS_SIZE_ERR|roiSize或者maskSize的字段为零或负值。|
+|HMPP_STS_SIZE_ERR|roiSize 的宽或高为零或负值。|
 |HMPP_STS_NOT_SUPPORTED_MODE_ERR|初始化不支持的数据类型。|
 |HMPP_STS_NUMCHANNELS_ERR|初始化不支持的通道数。|
 |HMPP_STS_STEP_ERR|源或者目标Step中存在零或负值。|
@@ -2293,14 +2313,17 @@ dst =
 |HMPP_STS_NORM_ERR|蒙版的类型不支持。|
 
 >![](../../public_sys-resources/icon-note.gif) **说明：** 
->8u、16u、64f类型主函数使用8u类型初始化接口，32f类型主函数使用32f类型初始化接口，否则调用主函数时将产生甚至崩溃等情况。
+>8u、16u、64f类型主函数使用8u类型初始化接口，32f类型主函数使用32f类型初始化接口，否则调用主函数时甚至可能产生崩溃等情况。
 
 **示例**
 
 ```c
+// 在源图像约束下对标记图像做腐蚀重建，原地更新结果。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_BUFFER_SIZE_T 96
 #define DST_BUFFER_SIZE_T 64
-#define MASK_BUFFER_SIZE_T 12
 void MorphReconstructErodeExample()
 {
     HmppiSize roiSize = { 4, 4 };
@@ -2340,9 +2363,6 @@ void MorphReconstructErodeExample()
     }
 
     printf("result = %d \ndst = ", result);
-    if (result != HMPP_STS_NO_ERR) {
-        printf("result error: %d\n", result);
-    }
 
     for (int32_t i = 0; i < DST_BUFFER_SIZE_T; ++i) {
         if (i % dstWidth == 0) {
@@ -2403,3 +2423,9 @@ HmppResult HMPPI\_MorphSetMode\(int32\_t mode, HmppiMorphAdvPolicy\* policy\);
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|任何指定的指针为空。|
 |HMPP_STS_NOT_SUPPORTED_MODE_ERR|mode非0、1、4。|
+
+## 修订记录
+
+| 文档版本 | 发布日期 | 修改说明 |
+| --- | --- | --- |
+| 01 | 2026-12-30 | 第一次正式发布。 |

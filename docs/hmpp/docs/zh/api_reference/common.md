@@ -1,5 +1,7 @@
 # HMPP公共说明
 
+本页说明 HMPP 头文件的分工、函数命名和返回值。查阅具体接口时，可在这里核对数据类型、枚举、边界填充方式和缩放因子的含义。
+
 [返回HMPP API参考](../api_reference.md)
 
 ## HMPP函数库结构
@@ -21,9 +23,9 @@ HMPP各个模块头文件说明如下表所示：
 
 #### 函数命名规则
 
-HMPP函数库的函数命名需遵循通用格式：**[HMPPS|HMPPI|HMPPA]_<name\>\_<datatype\>[\_<descriptor\>]\(<parameters\>)**
+HMPP函数库的函数命名需遵循通用格式：**[HMPP|HMPPI|HMPPS]_<name\>\_<datatype\>[\_<descriptor\>]\(<parameters\>)**
 
-例如：HmppResult HMPPS_MulC_64f64s_IS(double val, int64_t *srcDst, uint32_t len, int32_t scale);
+例如：HmppResult HMPPS_MulC_64f64s_IS(double val, int64_t *srcDst, int32_t len, double scale);
 
 在上述例子中：
 
@@ -37,7 +39,7 @@ HMPP函数库的函数命名需遵循通用格式：**[HMPPS|HMPPI|HMPPA]_<name\
 
     I：表明该函数是原地操作函数，函数从输入向量依次取值，经过一系列运算以后将结果保存在源向量中。
 
-    S：表明该函数使用入参的度量因子对输出作了缩放处理，实际结果可通过输出向量与缩放因子经过计算以后复原，保留计算精度。
+    S：表明该函数使用入参的缩放因子对输出作了缩放处理，实际结果可通过输出向量与缩放因子经过计算以后复原，保留计算精度。
 
 5. 圆括号里面为该接口传入的参数。
 
@@ -57,7 +59,7 @@ HMPP函数库的函数命名需遵循通用格式：**[HMPPS|HMPPI|HMPPA]_<name\
 - **bit depth**表示位宽度，常用的位宽度有8位、16位、32位、64位。
 - **bit interpretation**表示数据类型，通常有无符号整型u（unsigned integer）、有符号整型s（signed integer）、浮点类型f（float point）、复数c（complex）。
 
-对于只处理一种类型数据的函数，<datatype\>域只包含上表中列出的一种值。如果函数处理的源向量和目标向量的数据类型不同，源向量和目标向量各自的数据类型都会体现在函数命名中，并且遵循固定的顺序：<datatype\>=<src1Datatype\>\[src2Datatype\]\[dstDatatype\]。
+对于只处理一种类型数据的函数，<datatype\>域只包含前文中列出的一种值。如果函数处理的源向量和目标向量的数据类型不同，源向量和目标向量各自的数据类型都会体现在函数命名中，并且遵循固定的顺序：<datatype\>=<src1Datatype\>\[src2Datatype\]\[dstDatatype\]。
 
 例如，HMPPS\_DotProd\_32f32fc计算两个数据类型分别为32位浮点型和32位浮点型复数的源向量的点积，并将计算结果存储在32位浮点型复数的目标向量中。
 
@@ -70,7 +72,7 @@ HMPP函数库的函数命名需遵循通用格式：**[HMPPS|HMPPI|HMPPA]_<name\
 |取值|说明|举例|
 |--|--|--|
 |I|函数执行的是原地操作，即源向量和目标向量是同一个向量（默认是非原地操作）。例如，原地加法操作计算公式为：srcDst = srcDst + src。|HMPPS_Add_16s_I|
-|S|函数结果饱和并且缩放模式固定（默认饱和且无缩放）。|HMPPS_Add_16s_S|
+|S|函数按参数 scale 缩放计算结果，超出目标类型范围时进行饱和处理。|HMPPS_Add_16s_S|
 |A*xx*|保证*xx*位二进制有效位的舍入。|HMPPS_Powx_32f_A11|
 
 >![](../public_sys-resources/icon-note.gif) **说明：** 
@@ -97,7 +99,7 @@ HMPP函数库的函数命名需遵循通用格式：**[HMPPS|HMPPI|HMPPA]_<name\
 
 #### 函数返回值
 
-返回值：即错误码，定义在枚举类型HmppResult中。反映库函数执行状态。
+返回值：即错误码，定义在枚举类型HmppResult中，反映库函数执行状态。
 
 程序不提供缓冲区来存储最终错误状态，调用者需要自行决定在函数返回时是否检查错误码。
 
@@ -106,17 +108,17 @@ HMPP函数库的函数命名需遵循通用格式：**[HMPPS|HMPPI|HMPPA]_<name\
 |值|说明|
 |--|--|
 |0|HMPP_STS_NO_ERR，无错误。|
-|1~199|图像库和信号库通用错误，例如空指针，大小错误等。|
-|200~299|图像库和信号库通用告警，例如不支持的模式，操作长度溢出等。|
+|1~199|图像库和信号库通用错误，例如空指针、大小错误等。|
+|200~299|图像库和信号库通用告警，例如不支持的模式、操作长度溢出等。|
 |300~399|图像库和信号库通用告警，但不改变代码流程，例如除零操作、负数开根号操作等。|
 |400~599|信号库错误。|
 |600~799|图像库错误。|
 
 >![](../public_sys-resources/icon-notice.gif) **须知：** 
->返回非0的错误码并不表示函数没有执行完成。具体依函数处理逻辑而定。
+>返回非0的错误码时，函数可能已经执行完成。具体依函数处理逻辑而定。
 >
 >- 以HMPPS\_Div\_32f为例：
-> 将常数0作为除数进行计算时，函数执行不会被中断，本次除法运算的结果被置为源向量的数据类型的最大值，即FLT\_MAX，函数返回状态码HMPP\_STS\_DIV\_BY\_ZERO。
+> 将常数0作为除数进行计算时，函数执行不会被中断。本次除法运算的结果被置为源向量的数据类型的最大值，即FLT\_MAX，函数返回状态码HMPP\_STS\_DIV\_BY\_ZERO。
 >- 以HMPPS\_DivC\_64fc为例：
 > 将常数0作为除数进行计算时，函数执行被中断并立即返回错误码HMPP\_STS\_DIV\_BY\_ZERO\_ERR。
 
@@ -147,14 +149,14 @@ HMPP函数库的函数命名需遵循通用格式：**[HMPPS|HMPPI|HMPPA]_<name\
 
 #### 特殊处理标记
 
-特殊处理标记命名规则：大写，多个标记可共存。
+描述符命名规则：大写，多个标记可共存。
 
 特殊处理标记说明如下表所示：
 
 |特殊处理标记|说明|
 |--|--|
 |I|In_Place操作，操作结果写回到数据源。|
-|S|Scale操作；表征该函数会附加一个浮点数缩放因子scale作为函数参数。缩放因子必须为2<sup>n</sup>，且不能等于正无穷，不能为NaN。带缩放因子的函数在函数返回之前，将输出向量除以scale来实现对计算结果的精度调整，这种操作有助于保留输出数据的范围或其精度。|
+|S|带缩放因子的操作。将中间结果乘以 scale 后写入目标向量。scale 取 2 的整数次幂，具体限制请参见对应接口。|
 |P|操作只在指定数量的vectors上进行。|
 |A|图像数据包含alpha信道作为最后一个信道，需要C4，alpha信道不会被处理。|
 |A0|图像数据包含alpha信道作为第一个信道，需要C4，alpha信道不会被处理。|
@@ -190,7 +192,7 @@ HMPP函数库的函数命名需遵循通用格式：**[HMPPS|HMPPI|HMPPA]_<name\
 |8s|int8_t|INT8_MIN|-INT8_MAX - 1，即-2<sup>7</sup>|INT8_MAX|127，即2<sup>7</sup>-1|
 |16u|uint16_t|-|0|UINT16_MAX|65535，即2<sup>16</sup>-1|
 |16s|int16_t|INT16_MIN|-INT16_MAX - 1，即-2<sup>15</sup>|INT16_MAX|32767，即2<sup>15</sup>-1|
-|16f|float16_t|FLT16_MIN|6.10351562500000000000000000000000000e-5F16|FLT16_MAX|6.55040000000000000000000000000000000e+4F16|
+|16f|Hmpp16f（以 int16_t 存储半精度浮点数的位模式）|FLT16_MIN|6.10351562500000000000000000000000000e-5F16|FLT16_MAX|6.55040000000000000000000000000000000e+4F16|
 |32u|uint32_t|-|0|UINT32_MAX|4294967295U，即2<sup>32</sup>-1|
 |32s|int32_t|INT32_MIN|-INT32_MAX - 1，即-2<sup>31</sup>|INT32_MAX|2147483647，即2<sup>31</sup>-1|
 |32f|float|FLT_MIN|1.17549435082228750796873653722224568e-38F|FLT_MAX|3.40282346638528859811704183484516925e+38F|
@@ -255,7 +257,7 @@ typedef enum {
 |结构体类型|命名规则|形式|
 |--|--|--|
 |类型名|以Hmpp为前缀的大驼峰。|例如：HmppLibraryVersion|
-|成员变量名|小驼峰。|例如：major，buildDate|
+|成员变量名|小驼峰。|例如：major、buildDate|
 
 枚举类型命名规则及形式如下表所示：
 
@@ -289,21 +291,21 @@ HMPP函数库中定义了一些特殊的结构体，用来存储特定函数的�
 
     ```c
     typedef enum {
-        HMPP_ALG_AUTO,      // Automatic algorithm selection based on the data scale.
-        HMPP_ALG_DEFAULT,   // Direct calculation based on definition.
-        HMPP_ALG_FFT,       // Use FFT to accelerate computing.
+        HMPP_ALG_AUTO,      // 根据数据规模自动选择算法
+        HMPP_ALG_DEFAULT,   // 按定义直接计算
+        HMPP_ALG_FFT,       // 通过快速傅里叶变换加速
         HMPP_ALG_MASK = 0x000000FF
     } HmppAlgMode;
     ```
 
-- 枚举类型HmppNormMode定义了一些函数使用的算法类型：
+- 枚举类型 HmppNormMode 指定相关计算的归一化方式。
 
     ```c
     typedef enum {
-        HMPP_NORM_NORMAL,
-        HMPP_NORM_BIASED,
-        HMPP_NORM_UNBIASED,
-        HMPP_NORM_MASK
+        HMPP_NORM_NORMAL = 0x00000000,     // 不进行归一化
+        HMPP_NORM_BIASED = 0x00000100,     // 有偏估计，使用固定的归一化因子
+        HMPP_NORM_UNBIASED = 0x00000200,   // 无偏估计，按当前延迟的重叠样本数归一化
+        HMPP_NORM_MASK = 0x0000FF00        // 提取归一化选项的位掩码
     } HmppNormMode;
     ```
 
@@ -311,8 +313,11 @@ HMPP函数库中定义了一些特殊的结构体，用来存储特定函数的�
 
     ```c
     typedef enum {
-        HMPP_CMP_LESS,    //当src[i]<level时，将level的值赋给dst[i]，否则将src[i]的值赋给dst[i].
-        HMPP_CMP_GREATER  //当src[i]>level时，将level的值赋给dst[i]，否则将src[i]的值赋给dst[i].
+        HMPP_CMP_LT,    // 小于
+        HMPP_CMP_LE,    // 小于或等于
+        HMPP_CMP_EQ,    // 等于
+        HMPP_CMP_GE,    // 大于或等于
+        HMPP_CMP_GT     // 大于
     } HmppCmpOp;
     ```
 
@@ -323,7 +328,7 @@ HMPP函数库中定义了一些特殊的结构体，用来存储特定函数的�
         HMPP_RND_ZERO,        //取整舍入，对于浮点数输入，强制转换为整型输出
         HMPP_RND_NEAR,        //最近偶数舍入，四舍六入五取偶
         HMPP_RND_FINANCIAL,    //四舍五入
-        HMPP_RND_HINT_ACCURATE
+        HMPP_RND_HINT_ACCURATE = 0x10 // 精度提示，是否支持以具体接口列出的选项为准
     } HmppRoundMode;
     ```
 
@@ -341,9 +346,9 @@ HMPP函数库中定义了一些特殊的结构体，用来存储特定函数的�
 
     ```c
     typedef enum {
-        HMPP_ZCR,
-        HMPP_ZCX_OR,
-        HMPP_ZCC
+        HMPP_ZCR, // 统计相邻样本乘积为负的次数
+        HMPP_ZCXOR, // 对相邻样本的符号位进行异或并求和
+        HMPP_ZCC // 累加相邻样本符号函数值的绝对差，再除以 2
     } HmppZCType;
     ```
 
@@ -369,35 +374,39 @@ HMPP函数库中定义了一些特殊的结构体，用来存储特定函数的�
 
     边界填充说明如下：
 
-    - **HMPP\_BORDER\_CONST：**
+    - **HMPPI\_BORDER\_CONST：**
 
         所有边框像素的值都设置为常数。使用恒定边框时，所有边框像素的值都将设置为borderValue参数中指定的恒定值。在下图中，此常数值标记为V。红色标记的正方形对应于从源图像ROI复制的像素。
 
-        ![](../figures/zh-cn_image_0000002518441648.png)
+        ![常数边框用固定值 V 填充中央 3×3 区域的四周](../figures/zh-cn_image_0000002518441648.png)
 
-    - **HMPP\_BORDER\_DEFAULT：**
+    - **HMPPI\_BORDER\_DEFAULT：**
 
-        边框设置为HMPP\_BORDER\_CONST，填充值依据基础操作选用填充的固定值。比如膨胀功能接口其borderValue=  **MIN\_VALUE**（源数据类型的最小值），腐蚀功能接口其borderValue=  **MAX\_VALUE**（源数据类型的最大值），下图用m表示源图像数据类型固定值。
+        边框设置为HMPPI\_BORDER\_CONST，填充值依据基础操作选用填充的固定值。比如膨胀功能接口其borderValue= **MIN\_VALUE**（源数据类型的最小值），腐蚀功能接口其borderValue= **MAX\_VALUE**（源数据类型的最大值），下图用m表示源图像数据类型固定值。
 
-        ![](../figures/zh-cn_image_0000002518441644.png)
+        ![默认边框使用当前形态学操作指定的边界值 m](../figures/zh-cn_image_0000002518441644.png)
 
-    - **HMPP\_BORDER\_REPL：**
+    - **HMPPI\_BORDER\_REPL：**
 
         边框从边缘像素复制而来。当使用复制的border时，从源图像边界像素获得边界像素的值，如下图所示。
 
-        ![](../figures/zh-cn_image_0000002550041491.png)
+        ![复制边框向外重复最近的边缘像素](../figures/zh-cn_image_0000002550041491.png)
 
-    - **HMPP\_BORDER\_IN\_MEM：**
+    - **HMPPI\_BORDER\_IN\_MEM：**
 
         边框是从内存中的源图像像素获得的。如果ROI不能覆盖源图像的内部边框像素，请使用此边框类型。在这种情况下，从内存中的源图像像素获得边界像素的值。在下图中，标记为红色的正方形对应于从源图像ROI复制的像素。黑色值的正方形对应于内存中的源图像像素。
 
-        ![](../figures/zh-cn_image_0000002549921493.png)
+        ![内存边框直接读取感兴趣区域周围已有的像素](../figures/zh-cn_image_0000002549921493.png)
 
-    - **HMPP\_BORDER\_MIRROR：**
+    - **HMPPI\_BORDER\_MIRROR：**
 
         边界像素从源图像边界像素镜像而来。当使用镜像边框时，边框像素的值是从源图像边界像素获得的，如下图所示。用红色标记的正方形对应于从源图像ROI复制的像素。绿色值的正方形对应于边框像素，该边框像素从源图像像素镜像获得。
 
-        ![](../figures/zh-cn_image_0000002550041483.png)
+        ![镜像边框将感兴趣区域内的像素按边界对称延拓](../figures/zh-cn_image_0000002550041483.png)
+
+    - `HMPPI_BORDER_WRAP` 从图像的另一端循环取像素。`HMPPI_BORDER_MIRROR_R` 与 `HMPPI_BORDER_MIRROR` 都使用镜像延拓，区别在于是否重复边缘像素。
+    - `HMPPI_BORDER_TRANSP` 表示透明边界。越界位置保留目标图像的已有值。
+    - `HMPPI_BORDER_IN_MEM_TOP`、`HMPPI_BORDER_IN_MEM_BOTTOM`、`HMPPI_BORDER_IN_MEM_LEFT`、`HMPPI_BORDER_IN_MEM_RIGHT` 分别表示上、下、左、右侧的邻域数据已在内存中。只在接口明确支持时组合使用，并确保对应方向有足够的可读数据。
 
 - 枚举类型HmppAmrnbMode定义了AMRNB协议的编码速率：
 
@@ -439,3 +448,9 @@ HMPP函数库中定义了一些特殊的结构体，用来存储特定函数的�
 例如，对16位有符号整数300进行乘方运算时，由于运算结果溢出，实际能存储的结果为32767而不是90000。当缩放因子scale被设为0.25（即2<sup>-2</sup>）时，存储的计算结果为22500，没有溢出，并且实际的计算结果可以通过22500\*4来复原。
 
 对于需要部分保留精度的情况，例如整数3的开方运算，HMPPS\_Sqrt函数会调用库函数sqrt进行计算。在不传递scale的情况下，程序输出结果是2而不是1.732；假如给程序传递缩放参数8（即2<sup>3</sup>），程序会对计算结果缩放并输出结果14，程序调用者可使用输出结果14和缩放参数0.125（即2<sup>-3</sup>）经计算得到更精确的结果：14\*2<sup>-3</sup>=1.75。
+
+## 修订记录
+
+| 文档版本 | 发布日期 | 修改说明 |
+| --- | --- | --- |
+| 01 | 2026-12-30 | 第一次正式发布。 |

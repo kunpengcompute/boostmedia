@@ -1,12 +1,23 @@
 # 数学与复数运算
 
+本页介绍实数和复数向量的三角运算、幂与对数、实虚部拆分和极坐标转换。选择接口时，请核对输入范围、数据类型以及输出缓冲区长度。
+
 [返回模块目录](index.md) | [返回HMPP API参考](../../api_reference.md)
+
+**本页索引**
+
+- [Arctan](#arctan) · [Arctan2](#arctan2) · [Arg](#arg) · [Asin](#asin) · [CartToPolar](#carttopolar)
+- [Conj](#conj) · [ConjPack](#conjpack) · [Cos](#cos) · [CplxToReal](#cplxtoreal) · [Cubrt](#cubrt)
+- [Exp](#exp) · [Imag](#imag) · [Ln](#ln) · [Log10](#log10) · [Magnitude](#magnitude)
+- [Normalize](#normalize) · [PolarToCart](#polartocart) · [Pow](#pow) · [Powx](#powx) · [PowerSpectr](#powerspectr)
+- [Real](#real) · [RealToCplx](#realtocplx) · [Phase](#phase) · [Sin](#sin) · [Sqrt](#sqrt)
+- [Tan](#tan)
 
 ## Arctan
 
 计算向量中每个元素的反正切值。
 
-计算公式为：_pDst\[n\]=tan<sup>-1</sup>\(pSrc\[n\]\)_，n的范围为\[0，len\)。
+计算公式为 _dst\[n\] = tan<sup>-1</sup>\(src\[n\]\)_，0 ≤ n < len。
 
 函数接口声明如下：
 
@@ -46,13 +57,17 @@
 **示例**
 
 ```c
+// 逐元素计算反正切，结果以弧度表示。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void ArctanExample(void)
 {
     float src[BUFFER_SIZE_T] = {4.52, 5.92, 5.16, 6.15, 8.17, 9.93, 6.04, 11.17, 2.79, 3.58};
     float dst[BUFFER_SIZE_T];
-    (void)HMPPS_Zero_32f(dst, BUFFER_SIZE_T); // 数组初始化，将dst所有元素初始化为0.
+    (void)HMPPS_Zero_32f(dst, BUFFER_SIZE_T); // 数组初始化，将dst所有元素初始化为0。
     HmppResult result = HMPPS_Arctan_32f(src, dst, BUFFER_SIZE_T);
     printf("result = %d\n", result);
     if (result != HMPP_STS_NO_ERR) {
@@ -65,6 +80,12 @@ void ArctanExample(void)
     }
     printf("\n");
 }
+
+int main(void)
+{
+    ArctanExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -76,15 +97,15 @@ dst = 1.35 1.40 1.38 1.41 1.45 1.47 1.41 1.48 1.23 1.30
 
 ## Arctan2
 
-计算两个向量的在四个象限的反正切。
+计算两个向量在四个象限的反正切。
 
-计算公式为：_Dst\[n\]=tan<sup>-1</sup>\(Src\[n\]\)_，n的范围为\[0，len\)。
+对每个下标 `0 ≤ n < len`，计算 `dst[n] = atan2(src1[n], src2[n])`。两个输入的符号共同决定结果所在的象限。
 
 函数接口声明如下：
 
 **浮点数的操作：**
 
-HmppResult HMPPS\_Arctan2\_32f\(const float \*src1, const float \*src2, float \*dst, const int32\_tlen\);
+HmppResult HMPPS\_Arctan2\_32f\(const float \*src1, const float \*src2, float \*dst, const int32\_t len\);
 
 HmppResult HMPPS\_Arctan2\_64f\(const double \*src1, const double \*src2, double \*dst, const int32\_t len\);
 
@@ -112,6 +133,10 @@ HmppResult HMPPS\_Arctan2\_64f\(const double \*src1, const double \*src2, double
 **示例**
 
 ```c
+// 用两个输入分量的符号确定象限，返回以弧度表示的角度。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void Arctan2Example(void)
@@ -131,6 +156,12 @@ void Arctan2Example(void)
     }
     printf("\n");
 }
+
+int main(void)
+{
+    Arctan2Example();
+    return 0;
+}
 ```
 
 运行结果：
@@ -142,9 +173,9 @@ dst = 0.38 1.13 0.96 0.94 0.94 1.09 0.78 0.94 0.27 0.54
 
 ## Arg
 
-计算两个向量的幅角。
+计算复数向量的幅角。
 
-函数接口声明如下。
+函数接口声明如下：
 
 **主函数操作**：
 
@@ -169,18 +200,24 @@ HmppResult HMPPS\_Arg\_32fc\(const Hmpp32fc\* pSrc, float\* pDst, int32\_t len\)
 |--|--|
 |HMPP_STS_NO_ERR|表示没有错误。|
 |HMPP_STS_NULL_PTR_ERR|当任何指定的指针为空时指示错误。|
-|HMPP_STS_SIZE_ERR|当srcLen或dstLen小于或等于0时指示错误。|
+|HMPP_STS_SIZE_ERR|当len小于或等于0时指示错误。|
 
 **示例**
 
 ```c
-#define BUFFER_SIZE_T 10
+// 每对数为一个复数的实部和虚部，共计算 5 个相角。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
+#define BUFFER_SIZE_T 5
 void ArgExample(void)
 {
-    Hmpp32fc src[BUFFER_SIZE_T] = {1.64, 1.63, -1.09, 0.71, -3.20, -0.43, 0.41, -4.83, 5.36, -4.40};
+    Hmpp32fc src[BUFFER_SIZE_T] = {
+        {1.64f, 1.63f}, {-1.09f, 0.71f}, {-3.20f, -0.43f}, {0.41f, -4.83f}, {5.36f, -4.40f}
+    };
     float dst[BUFFER_SIZE_T];
-    (void)HMPPS_Zero_32f(dst, BUFFER_SIZE_T); // 数组初始化，将dst所有元素初始化为0.
-    HmppResult result = HMPPS_Arg_32fc(src, dst, BUFFER_SIZE_T / 2);
+    (void)HMPPS_Zero_32f(dst, BUFFER_SIZE_T); // 数组初始化，将dst所有元素初始化为0。
+    HmppResult result = HMPPS_Arg_32fc(src, dst, BUFFER_SIZE_T);
     printf("result = %d\n", result);
     if (result != HMPP_STS_NO_ERR) {
         return;
@@ -201,7 +238,7 @@ int main() {
 
 ```text
 result = 0
-dst = 0.78 2.56 -3.01 -1.49 -0.69 0.00 0.00 0.00 0.00 0.00
+dst = 0.78 2.56 -3.01 -1.49 -0.69
 ```
 
 ## Asin
@@ -210,33 +247,35 @@ dst = 0.78 2.56 -3.01 -1.49 -0.69 0.00 0.00 0.00 0.00 0.00
 
 函数接口声明如下：
 
-HmppResult HMPPS_Asin_32f_A24(const float*pSrc, float* pDst, int len);
+`HmppResult HMPPS_Asin_32f_A24(const float *src, float *dst, int32_t len);`
 
 **参数**
 
-| 参数名 | 描述                 | 取值范围    | 输入/输出 |
-| ------ | -------------------- | ----------- | --------- |
-| src    | 指向源向量的指针。   | 非空        | 输入      |
-| dst    | 指向目标向量的指针。 | 非空        | 输出      |
-| len    | 向量长度。           | (0,INT_MAX] | 输入      |
+|参数名|描述|取值范围|输入/输出|
+|------|--------------------|-----------|---------|
+|src|指向源向量的指针。|非空|输入|
+|dst|指向目标向量的指针。|非空|输出|
+|len|向量长度。|(0,INT_MAX]|输入|
 
 **返回值**
 
-- 成功：返回HMPP_STS_NO_ERR。
+- 成功：返回`HMPP_STS_NO_ERR`。
 - 失败：返回错误码。
 
 **错误码**
 
-| 错误码                | 描述                 |
-| --------------------- | -------------------- |
-| HMPP_STS_NULL_PTR_ERR | src、dst存在空指针。 |
-| HMPP_STS_SIZE_ERR     | len小于或等于0。     |
+|错误码|描述|
+|---------------------|--------------------|
+|HMPP_STS_NULL_PTR_ERR|src、dst存在空指针。|
+|HMPP_STS_SIZE_ERR|len小于或等于0。|
 
 **示例**
 
 ```c
+// 对区间 [-1, 1] 内的元素求反正弦。
+#include <stdint.h>
 #include <stdio.h>
-#include <hmpp.h>
+#include "hmpp.h"
 
 #define BUFFER_SIZE_T 10
 
@@ -277,11 +316,11 @@ dst = 0.55 1.17 0.16 0.15 0.17 1.19 0.04 0.17 0.91 0.62
 
 极角计算公式如下：
 
-![](../../figures/zh-cn_formulaimage_0000002518281900.png)
+![根据实部和虚部所在象限计算相角，两者都为零时相角未定义](../../figures/zh-cn_formulaimage_0000002518281900.png)
 
 极径计算公式如下：
 
-![](../../figures/zh-cn_formulaimage_0000002550041653.png)
+![极径为实部和虚部平方和的平方根](../../figures/zh-cn_formulaimage_0000002550041653.png)
 
 函数接口声明如下：
 
@@ -309,8 +348,8 @@ dst = 0.55 1.17 0.16 0.15 0.17 1.19 0.04 0.17 0.91 0.62
 |len|向量长度。|(0,INT_MAX]|输入|
 |dstMagn|指向极径目标向量的指针。|非空|输出|
 |dstPhase|指向极角目标向量的指针。|非空，目标向量中的值范围为(-π, π]|输出|
-|magnScale|极径的缩放系数。|(0, inf)且为2<sup>n</sup>|输入|
-|phaseScale|极角的缩放系数。|(0, inf)且为2<sup>n</sup>|输入|
+|magnScale|极径的缩放系数。|(0, INF)且为2<sup>n</sup>|输入|
+|phaseScale|极角的缩放系数。|(0, INF)且为2<sup>n</sup>|输入|
 
 **返回值**
 
@@ -324,11 +363,15 @@ dst = 0.55 1.17 0.16 0.15 0.17 1.19 0.04 0.17 0.91 0.62
 |HMPP_STS_NULL_PTR_ERR|当任何指定的指针为空时指示错误。|
 |HMPP_STS_SIZE_ERR|len小于或等于0。|
 |HMPP_STS_SCALE_ERR|magnScale或者phaseScale不在(0,INF)范围内或输入为NaN。|
-|HMPP_STS_MALLOC_FAILED|Init函数中进行算法模型所需内存申请失败。|
+|HMPP_STS_MALLOC_FAILED|内部工作内存分配失败。|
 
 **示例**
 
 ```c
+// 将直角坐标转换为幅值和相位。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_LEN 8
 void CartToPolarExample(void)
 {
@@ -354,6 +397,12 @@ void CartToPolarExample(void)
         printf(" %f", dstPhase[i]);
     }
     printf("\n");
+}
+
+int main(void)
+{
+    CartToPolarExample();
+    return 0;
 }
 ```
 
@@ -398,6 +447,7 @@ dstPhase = 0.034257 0.000094 0.016090 0.000001 1.217856 0.000870 0.471626 0.0116
 |--|--|--|--|
 |src|指向源向量的指针。|非空|输入|
 |dst|指向目的向量的指针。|非空|输出|
+|srcDst|原地操作时存放源复数，计算后由共轭结果覆盖。|非空|输入/输出|
 |len|向量长度。|(0,INT_MAX]|输入|
 
 **返回值**
@@ -415,10 +465,14 @@ dstPhase = 0.034257 0.000094 0.016090 0.000001 1.217856 0.000870 0.471626 0.0116
 **示例**
 
 ```c
+// 保持实部并对虚部取反，得到复共轭。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 5
 void ConjExample(void)
 {
-    Hmpp16sc src[BUFFER_SIZE_T] = {1, 63, 9, 71, 3, 43, 41, 255, 0, 127};
+    Hmpp16sc src[BUFFER_SIZE_T] = {{1, 63}, {9, 71}, {3, 43}, {41, 255}, {0, 127}};
     Hmpp16sc dst[BUFFER_SIZE_T];
     int32_t i;
     HmppResult result = HMPPS_Conj_16sc(src, dst, BUFFER_SIZE_T);
@@ -432,6 +486,12 @@ void ConjExample(void)
         printf(" %d   %d   ", dst[i].re, dst[i].im);
     }
     printf("\n");
+}
+
+int main(void)
+{
+    ConjExample();
+    return 0;
 }
 ```
 
@@ -472,8 +532,10 @@ dst = 1      -63     9     -71      3      -43       41      -255      0     -12
 **示例**
 
 ```c
-#include "hmpps.h"
+// 在原缓冲区内对打包的复数数据做共轭处理。
+#include <stdint.h>
 #include <stdio.h>
+#include "hmpp.h"
 
 int main(void)
 {
@@ -539,12 +601,16 @@ HmppResult HMPPS\_Cos\_64fc\(const Hmpp64fc\* src, Hmpp64fc\* dst, int32\_t len\
 **示例**
 
 ```c
+// 对以弧度表示的角度逐项求余弦。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define  BUFFER_SIZE_T 5
 void CosExample()
 {
     float src[BUFFER_SIZE_T] = {1, 2.5, 3.3, 1, 5};
     float dst[BUFFER_SIZE_T];
-    HMPPS_Zero_32f(dst, BUFFER_SIZE_T); // 数组初始化，将dst所有元素初始化为0.
+    HMPPS_Zero_32f(dst, BUFFER_SIZE_T); // 数组初始化，将dst所有元素初始化为0。
     HmppResult result = HMPPS_Cos_32f(src, dst, BUFFER_SIZE_T);
     if (result == HMPP_STS_NO_ERR) {
         printf("dst = ");
@@ -553,6 +619,12 @@ void CosExample()
         }
         printf("\n");
     }
+}
+
+int main(void)
+{
+    CosExample();
+    return 0;
 }
 ```
 
@@ -583,7 +655,7 @@ dst = 0.54 -0.80 -0.99 0.54 0.28
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
 |src|指向源向量的指针。|非空|输入|
-|dstRe|指向复数实部目的向量复数的指针。|非空|输入|
+|dstRe|指向复数实部目的向量复数的指针。|非空|输出|
 |dstIm|指向复数虚部目的向量复数的指针。|非空|输出|
 |len|向量长度。|(0,INT_MAX]|输入|
 
@@ -602,10 +674,14 @@ dst = 0.54 -0.80 -0.99 0.54 0.28
 **示例**
 
 ```c
+// 将复向量拆分为实部和虚部两个数组。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 5
 void CplxToRealExample(void)
 {
-    Hmpp16sc src[BUFFER_SIZE_T] = {1, 63, 9, 71, 3, 43, 41, 255, 0, 127};
+    Hmpp16sc src[BUFFER_SIZE_T] = {{1, 63}, {9, 71}, {3, 43}, {41, 255}, {0, 127}};
     int16_t dstRe[BUFFER_SIZE_T];
     int16_t dstIm[BUFFER_SIZE_T];
     int32_t i;
@@ -620,6 +696,12 @@ void CplxToRealExample(void)
     }
     printf("\n");
 }
+
+int main(void)
+{
+    CplxToRealExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -631,9 +713,9 @@ dst = 1   63    9   71    3   43    41   255    0   127
 
 ## Cubrt
 
-计算每个元素的三次方根。公式为：![](../../figures/zh-cn_formulaimage_0000002549921769.png)。
+计算每个元素的三次方根。公式为：![逐元素计算源向量的立方根](../../figures/zh-cn_formulaimage_0000002549921769.png)。
 
-对于含有scale参数的计算接口，公式为：![](../../figures/zh-cn_formulaimage_0000002550041765.png)。
+对于含有scale参数的计算接口，公式为：![立方根乘以 2 的负 scale 次方后取整](../../figures/zh-cn_formulaimage_0000002550041765.png)。
 
 函数接口声明如下：
 
@@ -661,7 +743,7 @@ HmppResult HMPPS\_Cubrt\_32s16s\_S\(const int32\_t \*src, int16\_t \*dst, int32\
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|src、dst这两个入参中存在空指针。|
 |HMPP_STS_SIZE_ERR|len小于或等于0。|
-|HMPP_STS_SCALE_ERR|scale不在(0,INF)范围内或输入为nan。|
+|HMPP_STS_SCALE_ERR|scale不在(0,INF)范围内或输入为NaN。|
 
 **注意**
 
@@ -670,18 +752,22 @@ scale参数取值应在-16到16之间，否则计算结果未定义。
 **示例**
 
 ```c
+// 计算各输入元素的实立方根。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 int main()
 {
     float src[BUFFER_SIZE_T] = {1.28, 4.53, 8.79, 4.23, 2.18, 9.69, 5.34, 8.03, 1.90, 8.76};
     float dst[BUFFER_SIZE_T];
-    (void)HMPPS_Zero_32f(dst, BUFFER_SIZE_T); // 数组初始化，将dst所有元素初始化为0.
+    (void)HMPPS_Zero_32f(dst, BUFFER_SIZE_T); // 数组初始化，将dst所有元素初始化为0。
 
     HmppResult result = HMPPS_Cubrt_32f(src, dst, BUFFER_SIZE_T);
     printf("result = %d\n", result);
     if (result != HMPP_STS_NO_ERR) {
-        return;    
+        return -1;
     }
 
     printf("dst =");
@@ -763,6 +849,10 @@ dst = 1.09 1.65 2.06 1.62 1.30 2.13 1.75 2.00 1.24 2.06
 **示例**
 
 ```c
+// 逐项计算以自然常数 e 为底的指数函数。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void ExpExample(void)  
@@ -782,6 +872,12 @@ void ExpExample(void)
     }
     printf("\n");
 } 
+
+int main(void)
+{
+    ExpExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -812,7 +908,7 @@ dst = 3.67 208.51 138.38 23860.98 5653.33 0.42 0.95 278.66 18.17 83.93
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
 |src|指向源向量的指针。|非空|输入|
-|dstlm|指向目的向量的指针。|非空|输出|
+|dstIm|指向目的向量的指针。|非空|输出|
 |len|向量长度。|(0,INT_MAX]|输入|
 
 **返回值**
@@ -830,10 +926,14 @@ dst = 3.67 208.51 138.38 23860.98 5653.33 0.42 0.95 278.66 18.17 83.93
 **示例**
 
 ```c
+// 从复向量提取虚部，按输入顺序写入实向量。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 5
 void ImagExample(void)
 {
-    Hmpp16sc src[BUFFER_SIZE_T] = {1, 63, 9, 71, 3, 43, 41, 255, 0, 127};
+    Hmpp16sc src[BUFFER_SIZE_T] = {{1, 63}, {9, 71}, {3, 43}, {41, 255}, {0, 127}};
     int16_t dst[BUFFER_SIZE_T];
     int32_t i;
     HmppResult result = HMPPS_Imag_16sc(src, dst, BUFFER_SIZE_T);
@@ -846,6 +946,12 @@ void ImagExample(void)
         printf(" %d  ", dst[i]);
     }
     printf("\n");
+}
+
+int main(void)
+{
+    ImagExample();
+    return 0;
 }
 ```
 
@@ -916,13 +1022,17 @@ dst = 63     71      43      255     127
 **示例**
 
 ```c
+// 逐项求自然对数，实数输入取正值。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void LnExample(void)   
 { 
     float src[BUFFER_SIZE_T] = {6.17, 6.13, 0.70, 9.23, 3.71, 6.13, 0.90, 10.21, 0.70, 1.12};
     float dst[BUFFER_SIZE_T];
-    (void)HMPPS_Zero_32f(dst, BUFFER_SIZE_T); // 数组初始化，将dst所有元素初始化为0.
+    (void)HMPPS_Zero_32f(dst, BUFFER_SIZE_T); // 数组初始化，将dst所有元素初始化为0。
 
     HmppResult result = HMPPS_Ln_32f(src, dst, BUFFER_SIZE_T);
     printf("result = %d\n", result);
@@ -936,6 +1046,12 @@ void LnExample(void)
     }
     printf("\n"); 
 } 
+
+int main(void)
+{
+    LnExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -951,7 +1067,12 @@ dst = 1.82 1.81 -0.36 2.22 1.31 1.81 -0.11 2.32 -0.36 0.11
 
 实数公式：_dst\[n\] = log10\(src\[n\]\)_，0 ≤ n < len。
 
-复数公式：_dst\[n\] = log10\(src\[n\].re \* src\[n\].re + src\[n\].im \* src\[n\].im\) / 2 + arctan\(b / a\)i_，0 ≤ n < len。
+对于非零复数，令 `a = src[n].re`，`b = src[n].im`，其中 0 ≤ n < len。按下式分别计算结果的实部和虚部。
+
+- `dst[n].re = log10(a² + b²) / 2`
+- `dst[n].im = atan2(b, a) / ln(10)`
+
+其中，atan2 根据实部和虚部的符号确定辐角所在的象限，辐角以弧度为单位。
 
 函数接口声明如下：
 
@@ -984,13 +1105,17 @@ HmppResult HMPPS\_Log10\_64fc\(const Hmpp64fc\* src, Hmpp64fc\* dst, int32\_t le
 |错误码|描述|
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|src、dst这两个入参中存在空指针。|
-|HMPP_STS_SIZE_ERR|len、overLap、window、nfft不在有效取值范围内。|
+|HMPP_STS_SIZE_ERR|len小于或等于0。|
 |HMPP_STS_DOMAIN|告警，向量中存在小于0的元素。|
 |HMPP_STS_SINGULARITY|告警，向量中存在等于0的元素。|
 
 **示例**
 
 ```c
+// 逐项求以 10 为底的对数，实数输入取正值。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define  BUFFER_SIZE_T 5
 void Log10Example()
 {
@@ -1006,6 +1131,12 @@ void Log10Example()
         printf("\n");
     }
 }
+
+int main(void)
+{
+    Log10Example();
+    return 0;
+}
 ```
 
 运行结果：
@@ -1018,7 +1149,7 @@ dst = 0.00 0.40 0.52 0.00 0.70
 
 计算复数向量的模。
 
-计算公式为：![](../../figures/zh-cn_formulaimage_0000002518281856.png)。
+计算公式为：![复数的模等于实部与虚部平方和的平方根](../../figures/zh-cn_formulaimage_0000002518281856.png)。
 
 函数接口声明如下：
 
@@ -1052,8 +1183,8 @@ dst = 0.00 0.40 0.52 0.00 0.70
 |srcRe|指向复数实部源向量的指针。|非空|输入|
 |srcIm|指向复数虚部源向量的指针。|非空|输入|
 |dst|指向目的向量的指针。|非空|输出|
-|len|向量长度。|(0,INF)且输入为2<sup>n</sup>|输入|
-|scale|缩放系数。|[INT_MIN, INT_MAX]|输入|
+|len|向量长度。|(0,INT_MAX]|输入|
+|scale|缩放系数。|(0,INF)且输入为2<sup>n</sup>|输入|
 
 **返回值**
 
@@ -1071,6 +1202,10 @@ dst = 0.00 0.40 0.52 0.00 0.70
 **示例**
 
 ```c
+// 根据实部与虚部计算每个复数的模。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 void MagnitudeExample(void) {
     float srcRe[BUFFER_SIZE_T] = {-0.10, 0.47, 11.54, 7.41, 9.14,
@@ -1090,6 +1225,12 @@ void MagnitudeExample(void) {
         printf(" %.2f ", dst[i]);
     }
 }
+
+int main(void)
+{
+    MagnitudeExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -1101,11 +1242,11 @@ dst = 7.10      3.16     13.23      8.36     12.95     11.05      3.38      8.22
 
 ## Normalize
 
-使用偏移和除法运算对实数或复数向量的元素进行归一化，本函数归一化采用将向量的数值平移和缩放到一个范围，即线性归一化。
+对实数或复数向量进行线性归一化。每个元素先减去偏移量 sub，再除以 div。带缩放的整型接口还会按 scale 缩放结果。
 
-向量归一化处理。计算公式为：![](../../figures/zh-cn_formulaimage_0000002518441562.png)。
+非原地操作的计算公式为 ![源向量逐元素减去 sub 后除以 div，写入 dst](../../figures/zh-cn_formulaimage_0000002518441562.png)。
 
-对于原地操作函数，计算公式为：![](../../figures/zh-cn_formulaimage_0000002549921409.png)。
+原地操作的计算公式为 ![对 srcDst 的每个元素减去 sub 后除以 div，原地更新](../../figures/zh-cn_formulaimage_0000002549921409.png)。
 
 函数接口声明如下：
 
@@ -1165,11 +1306,15 @@ dst = 7.10      3.16     13.23      8.36     12.95     11.05      3.38      8.22
 |HMPP_STS_NULL_PTR_ERR|src、dst、srcDst任一入参中存在空指针。|
 |HMPP_STS_SIZE_ERR|len小于或等于0。|
 |HMPP_STS_DIV_BY_ZERO_ERR|div等于0。|
-|HMPP_STS_SCALE_ERR|scale不在(0,INF)范围内或输入为nan。|
+|HMPP_STS_SCALE_ERR|scale不在(0,INF)范围内或输入为NaN。|
 
 **示例**
 
 ```c
+// 对各输入值先减去偏移量，再除以归一化因子。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void NormalizeExample(void)
@@ -1190,6 +1335,12 @@ void NormalizeExample(void)
     }
     printf("\n");
 }
+
+int main(void)
+{
+    NormalizeExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -1205,25 +1356,25 @@ dst = 0.0 -0.6 -0.2 -2.2 0.0 -0.4 0.8 0.4 -1.0 -0.4
 
 公式如下：
 
-![](../../figures/zh-cn_formulaimage_0000002549921393.png)
+![实部等于极径 r 乘以相角 θ 的余弦](../../figures/zh-cn_formulaimage_0000002549921393.png)
 
-![](../../figures/zh-cn_formulaimage_0000002549921401.png)
+![虚部等于极径 r 乘以相角 θ 的正弦](../../figures/zh-cn_formulaimage_0000002549921401.png)
 
 函数接口声明如下：
 
 - **整型数的操作：**
 
-    HmppResultHMPPS\_PolarToCart\_16sc\_S\(constint16\_t\*srcMagn, constint16\_t\*srcPhase, Hmpp16sc\*dst, int32\_tlen, doublemagnScale, double phaseScale\);
+    HmppResult HMPPS\_PolarToCart\_16sc\_S\(const int16\_t \*srcMagn, const int16\_t \*srcPhase, Hmpp16sc \*dst, int32\_t len, double magnScale, double phaseScale\);
 
 - **浮点数的操作：**
 
-    HmppResultHMPPS\_PolarToCart\_32f\(constfloat\*srcMagn, constfloat\*srcPhase, float\*dstRe, float\*dstIm, int32\_tlen\);
+    HmppResult HMPPS\_PolarToCart\_32f\(const float \*srcMagn, const float \*srcPhase, float \*dstRe, float \*dstIm, int32\_t len\);
 
-    HmppResultHMPPS\_PolarToCart\_64f\(constdouble\*srcMagn, constdouble\*srcPhase, double\*dstRe, double\*dstIm, int32\_tlen\);
+    HmppResult HMPPS\_PolarToCart\_64f\(const double \*srcMagn, const double \*srcPhase, double \*dstRe, double \*dstIm, int32\_t len\);
 
-    HmppResultHMPPS\_PolarToCart\_32fc\(constfloat\*srcMagn, constfloat\*srcPhase, Hmpp32fc\*dst, int32\_tlen\);
+    HmppResult HMPPS\_PolarToCart\_32fc\(const float \*srcMagn, const float \*srcPhase, Hmpp32fc \*dst, int32\_t len\);
 
-    HmppResultHMPPS\_PolarToCart\_64fc\(constdouble\*srcMagn, constdouble\*srcPhase, Hmpp64fc\*dst, int32\_tlen\);
+    HmppResult HMPPS\_PolarToCart\_64fc\(const double \*srcMagn, const double \*srcPhase, Hmpp64fc \*dst, int32\_t len\);
 
 **参数**
 
@@ -1235,8 +1386,8 @@ dst = 0.0 -0.6 -0.2 -2.2 0.0 -0.4 0.8 0.4 -1.0 -0.4
 |dst|指向复数目标向量的指针。|非空|输出|
 |dstRe|指向复数实部目标向量的指针。|非空|输出|
 |dstIm|指向复数虚部目标向量的指针。|非空|输出|
-|magnScale|极径的缩放系数。|(0, inf)且为2<sup>n</sup>|输入|
-|phaseScale|极角的缩放系数。|(0, inf)且为2<sup>n</sup>|输入|
+|magnScale|极径的缩放系数。|(0, INF)且为2<sup>n</sup>|输入|
+|phaseScale|极角的缩放系数。|(0, INF)且为2<sup>n</sup>|输入|
 
 **返回值**
 
@@ -1250,11 +1401,15 @@ dst = 0.0 -0.6 -0.2 -2.2 0.0 -0.4 0.8 0.4 -1.0 -0.4
 |HMPP_STS_NULL_PTR_ERR|当任何指定的指针为空时指示错误。|
 |HMPP_STS_SIZE_ERR|len小于或等于0。|
 |HMPP_STS_SCALE_ERR|magnScale或者phaseScale不在(0,INF)范围内或输入为NaN。|
-|HMPP_STS_MALLOC_FAILED|Init函数中进行算法模型所需内存申请失败。|
+|HMPP_STS_MALLOC_FAILED|内部工作内存分配失败。|
 
 **示例**
 
 ```c
+// 把幅值和相位转换为直角坐标分量。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_LEN 8
 void PolarToCartExample(void)
 {
@@ -1281,6 +1436,12 @@ void PolarToCartExample(void)
     }
     printf("\n");
 }
+
+int main(void)
+{
+    PolarToCartExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -1294,9 +1455,9 @@ dstIm = -3.738604 -1.085790 5.871024 -51462.562500 -4.317721 5.049095 4.765349 -
 
 ## Pow
 
-此向量是将每个src1向量的src2次幂的计算结果存储到dst中。
+此函数计算每个src1向量的src2次幂，并将结果存储到dst中。
 
-计算公式为：![](../../figures/zh-cn_formulaimage_0000002518441680.png)。
+计算公式为：![对应位置的两个输入元素分别作为底数和指数求幂](../../figures/zh-cn_formulaimage_0000002518441680.png)。
 
 函数接口声明如下：
 
@@ -1331,6 +1492,10 @@ HmppResult HMPPS\_Pow\_64f\(const double \*src1, const double \*src2, double \*d
 **示例**
 
 ```c
+// 按位置配对底数和指数，逐项计算幂。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void PowExample(void)
@@ -1350,13 +1515,19 @@ void PowExample(void)
     }
     printf("\n");
 }
+
+int main(void)
+{
+    PowExample();
+    return 0;
+}
 ```
 
 运行结果：
 
 ```text
 result = 0
-dst = 20792004.00 142.82 355.87 3678.88 251393.86 139398.48 63588.30 365253632.00 26598.05 2215.41
+dst = 20792002.00 142.82 355.87 3678.88 251393.88 139398.48 63588.30 365253632.00 26598.05 2215.41
 ```
 
 ## Powx
@@ -1410,6 +1581,10 @@ HmppResult HMPPS\_Powx\_32fc\_A24\(const Hmpp32fc \*src, const Hmpp32fc constVal
 **示例**
 
 ```c
+// 对向量内的所有底数使用同一个指数。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define  BUFFER_SIZE_T 5
 void PowxExample()
 {
@@ -1426,6 +1601,12 @@ void PowxExample()
         printf("\n");
     }
 }
+
+int main(void)
+{
+    PowxExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -1436,7 +1617,7 @@ dst = 1.00 6.25 10.89 1.00 25.00
 
 ## PowerSpectr
 
-计算复数向量的功率谱，计算公式如下：![](../../figures/zh-cn_formulaimage_0000002518441558.png)。
+计算复数向量的功率谱，计算公式如下：![功率谱的每一项等于复数实部和虚部的平方和](../../figures/zh-cn_formulaimage_0000002518441558.png)。
 
 函数接口声明如下：
 
@@ -1482,20 +1663,23 @@ dst = 1.00 6.25 10.89 1.00 25.00
 
 |错误码|描述|
 |--|--|
-|HMPP_STS_NULL_PTR_ERR|srcRe，srcIm或src为空指针。|
+|HMPP_STS_NULL_PTR_ERR|srcRe、srcIm或src为空指针。|
 |HMPP_STS_SIZE_ERR|len小于或等于0。|
 |HMPP_STS_SCALE_ERR|scale不在(0,INF)范围内或输入为NaN。|
 
 **示例**
 
 ```c
+// 将实部与虚部的平方相加，得到每个频点的功率。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 5
 void PowerSpectrExample(void)
 {
     float srcRe[BUFFER_SIZE_T] = {0.0, 1.0, 2.0, 4.5, 150.0};
     float srcIm[BUFFER_SIZE_T] = {0.5, 1.5, 2.5, 4.0, 150.0};
     float dst[BUFFER_SIZE_T];   
-    int32_t i;
     HmppResult result = HMPPS_PowerSpectr_32f(srcRe, srcIm, dst, BUFFER_SIZE_T);
     printf("result = %d \n", result);
     if (result != HMPP_STS_NO_ERR) {
@@ -1506,6 +1690,12 @@ void PowerSpectrExample(void)
         printf(" %f  ", dst[i]);
     }
     printf("\n");
+}
+
+int main(void)
+{
+    PowerSpectrExample();
+    return 0;
 }
 ```
 
@@ -1555,10 +1745,14 @@ dst = 0.250000  3.250000  10.250000  36.250000  45000.000000
 **示例**
 
 ```c
+// 提取各复数的实部，写入实向量。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 5
 void RealExample(void)
 {
-    Hmpp16sc src[BUFFER_SIZE_T] = {1, 63, 9, 71, 3, 43, 41, 255, 0, 127};
+    Hmpp16sc src[BUFFER_SIZE_T] = {{1, 63}, {9, 71}, {3, 43}, {41, 255}, {0, 127}};
     int16_t dst[BUFFER_SIZE_T];
     int32_t i;
     HmppResult result = HMPPS_Real_16sc(src, dst, BUFFER_SIZE_T);
@@ -1571,6 +1765,12 @@ void RealExample(void)
         printf(" %d  ", dst[i]);
     }
     printf("\n");
+}
+
+int main(void)
+{
+    RealExample();
+    return 0;
 }
 ```
 
@@ -1621,6 +1821,10 @@ dst = 1   9    3    41     0
 **示例**
 
 ```c
+// 将两个实向量的对应元素组成复数。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 5
 void RealToCplxExample(void)
 {
@@ -1637,6 +1841,12 @@ void RealToCplxExample(void)
         printf(" %d   %d   ", dst[i].re, dst[i].im);
     } 
     printf("\n");
+}
+
+int main(void)
+{
+    RealToCplxExample();
+    return 0;
 }
 ```
 
@@ -1679,9 +1889,9 @@ dst = 1       43       63     41      9        255       71       0       3     
 |--|--|--|--|
 |dst|指向目的向量的指针。|非空|输出|
 |len|向量长度。|(0,INT_MAX]|输入|
-|src|指向复数向量序列的指针。|视类型而定|输入|
-|srcRe|指向复数实部向量序列的指针。|视类型而定|输入|
-|srcIm|指向复数虚部向量序列的指针。|视类型而定|输入|
+|src|指向复数向量序列的指针。|非空|输入|
+|srcRe|指向复数实部向量序列的指针。|非空|输入|
+|srcIm|指向复数虚部向量序列的指针。|非空|输入|
 |scale|缩放系数。|(0,INF)且输入为2<sup>n</sup>|输入|
 
 **返回值**
@@ -1695,11 +1905,15 @@ dst = 1       43       63     41      9        255       71       0       3     
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|dst这个入参中存在空指针。|
 |HMPP_STS_SIZE_ERR|len小于或等于0。|
-|HMPP_STS_SCALE_ERR|scale不在(0,INF)范围内或输入为nan。|
+|HMPP_STS_SCALE_ERR|scale不在(0,INF)范围内或输入为NaN。|
 
 **示例**
 
 ```c
+// 由实部和虚部确定每个复数的相位。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 int main()
@@ -1736,7 +1950,7 @@ HmppResult HMPPS\_Sin\_32f\(const float\* src, float\* dst, int32\_t len\);
 
 HmppResult HMPPS\_Sin\_64f\(const double\* src, double\* dst, int32\_t len\);
 
-HmppResult HMPPS_Sin_64f_A50(const double*pSrc, double* pDst, int len);
+`HmppResult HMPPS_Sin_64f_A50(const double*pSrc, double* pDst, int len);`
 
 HmppResult HMPPS\_Sin\_32fc\(const Hmpp32fc\* src, Hmpp32fc\* dst, int32\_t len\);
 
@@ -1746,8 +1960,8 @@ HmppResult HMPPS\_Sin\_64fc\(const Hmpp64fc\* src, Hmpp64fc\* dst, int32\_t len\
 
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
-|src|指向源向量的指针。|非空|输入|
-|dst|指向目的向量的指针。|非空|输出|
+|src（部分接口为 pSrc）|指向源向量的指针。|非空|输入|
+|dst（部分接口为 pDst）|指向目的向量的指针。|非空|输出|
 |len|向量长度。|(0,INT_MAX]|输入|
 
 **返回值**
@@ -1765,8 +1979,10 @@ HmppResult HMPPS\_Sin\_64fc\(const Hmpp64fc\* src, Hmpp64fc\* dst, int32\_t len\
 **示例**
 
 ```c
+// 对弧度值逐项求正弦。
+#include <stdint.h>
 #include <stdio.h>
-#include <hmpp.h>
+#include "hmpp.h"
 
 #define BUFFER_SIZE_T 5
 void SinExample()
@@ -1801,13 +2017,13 @@ dst = 0.84 0.60 -0.16 0.84 -0.96
 
 计算向量每个元素的平方根。
 
-计算公式为：![](../../figures/zh-cn_formulaimage_0000002518441852.png)
+计算公式为：![对源向量逐元素开平方并写入目标向量](../../figures/zh-cn_formulaimage_0000002518441852.png)
 
-对于原地操作函数，计算公式为：![](../../figures/zh-cn_formulaimage_0000002550041707.png)
+对于原地操作函数，计算公式为：![将 srcDst 中各元素原地替换为其平方根](../../figures/zh-cn_formulaimage_0000002550041707.png)
 
 复数开方的计算公式为：
 
-![](../../figures/zh-cn_formulaimage_0000002549921709.png)
+![复数平方根的实部与虚部由模和原实部计算，虚部符号取决于原虚部](../../figures/zh-cn_formulaimage_0000002549921709.png)
 
 函数接口声明如下：
 
@@ -1823,7 +2039,7 @@ dst = 0.84 0.60 -0.16 0.84 -0.96
 
 - **整型数的缩放操作：**
 
-    HmppResult HMPPS\_Sqrt\_8u\_S\(const uint8\_t \*src, uint16\_t \*dst, int32\_t len, double scale\);
+    HmppResult HMPPS\_Sqrt\_8u\_S\(const uint8\_t \*src, uint8\_t \*dst, int32\_t len, double scale\);
 
     HmppResult HMPPS\_Sqrt\_16u\_S\(const uint16\_t \*src, uint16\_t \*dst, int32\_t len, double scale\);
 
@@ -1880,6 +2096,10 @@ dst = 0.84 0.60 -0.16 0.84 -0.96
 **示例**
 
 ```c
+// 逐项计算非负实数的平方根。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define  BUFFER_SIZE 10
 void SqrtExample(void)
 {
@@ -1899,6 +2119,12 @@ void SqrtExample(void)
     }
     printf("\n");
 }
+
+int main(void)
+{
+    SqrtExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -1912,7 +2138,7 @@ dst = 1.13 2.13 2.96 2.06 1.48 3.11 2.31 2.83 1.38 2.96
 
 计算向量的正切值。
 
-计算公式为：![](../../figures/zh-cn_formulaimage_0000002518281784.png)。
+计算公式为：![逐元素计算正切值并写入目标向量](../../figures/zh-cn_formulaimage_0000002518281784.png)。
 
 函数接口声明如下：
 
@@ -1922,7 +2148,7 @@ HmppResult HMPPS\_Tan\_32f\(const float \*src, float \*dst, int32\_t len\);
 
 HmppResult HMPPS\_Tan\_64f\(const double \*src, double \*dst, int32\_t len\);
 
-HmppResult HMPPS_Tan_64f_A50(const double *src, double*dst, int32_t len);
+`HmppResult HMPPS_Tan_64f_A50(const double *src, double*dst, int32_t len);`
 
 **参数**
 
@@ -1947,8 +2173,10 @@ HmppResult HMPPS_Tan_64f_A50(const double *src, double*dst, int32_t len);
 **示例**
 
 ```c
+// 对弧度值逐项求正切。
+#include <stdint.h>
 #include <stdio.h>
-#include <hmpp.h>
+#include "hmpp.h"
 
 #define BUFFER_SIZE_T 10
 
@@ -1982,3 +2210,9 @@ int main()
 result = 0
 dst = 5.13 -0.38 -2.08 -0.13 -3.06 0.55 -0.25 -5.67 -0.37 0.47
 ```
+
+## 修订记录
+
+| 文档版本 | 发布日期 | 修改说明 |
+| --- | --- | --- |
+| 01 | 2026-12-30 | 第一次正式发布。 |

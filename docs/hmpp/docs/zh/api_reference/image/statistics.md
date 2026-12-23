@@ -1,10 +1,12 @@
 # 统计与计算机视觉
 
+本页介绍如何统计图像感兴趣区域内的像素值、计算直方图、标记连通区域和执行距离变换。各接口分别给出支持的通道数和数据类型。
+
 [返回模块目录](index.md) | [返回HMPP API参考](../../api_reference.md)
 
 ## FloodFill
 
-对图像进行泛洪填充。
+从种子点出发，填充与其连通的区域。四连通只考虑上、下、左、右四个方向，八连通还考虑四个对角方向。
 
 函数接口声明如下：
 
@@ -19,11 +21,11 @@ HmppResult HMPPI\_FloodFill\_8Con\_8u\_C1IR\(uint8\_t \*srcDst, int srcDstStep, 
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
 |srcDst|指向源和目标缓冲区的指针。|非空|输入/输出|
-|srcDstStep|源图像和目标图像中连续行的起点之间的距离。|非负整数|输入|
+|srcDstStep|源图像和目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|非负整数|输入|
 |seed|源图像中泛洪填充的起点。|seed.x∈(0, INT_MAX]，seed.y∈(0, INT_MAX]|输入|
 |newVal|用于泛洪填充的新值。|输入数据类型的范围|输入|
-|pRegion|指向连通分量结构体的指针。|非空|输出|
+|pRegion|接收 HmppiConnectedComp 结构体。area 为填充区域的像素数，value 存放填充值，rect 为该区域的外接矩形。|非空|输出|
 
 **返回值**
 
@@ -34,18 +36,19 @@ HmppResult HMPPI\_FloodFill\_8Con\_8u\_C1IR\(uint8\_t \*srcDst, int srcDstStep, 
 
 |错误码|描述|
 |--|--|
-|HMPP_STS_NULL_PTR_ERR|srcDst，pRegion中存在空指针。|
+|HMPP_STS_NULL_PTR_ERR|srcDst、pRegion中存在空指针。|
 |HMPP_STS_SIZE_ERR|roiSize的字段为零或负值。|
 |HMPP_STS_STEP_ERR|srcDstStep中存在零或负值。|
-|HMPP_STS_ROI_ERR|roiSize.width *通道数* 数据类型所占字节数 > 步长。|
+|HMPP_STS_ROI_ERR|roiSize.width × 通道数 × 数据类型所占字节数 > 步长。|
 |HMPP_STS_NOT_EVEN_STEP_ERR|srcDstStep不能被srcDst所属数据类型的字节长度整除的错误条件。|
 
 **示例**
 
 ```c
+// 从种子点开始填充四连通区域，并读取该区域的信息。
+#include <stdint.h>
 #include <stdio.h>
-#include "hmppi.h"
-#include "hmpp_type.h"
+#include "hmpp.h"
 void FloodFillExample()
 {
     HmppiSize roi = {7, 7};
@@ -145,6 +148,10 @@ result: 0
 **示例**
 
 ```c
+// 按通道统计三通道图像中落在指定范围内的像素数。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 void CountInRangeExample()
 {
     HmppiSize roi = {3, 4};
@@ -167,6 +174,12 @@ void CountInRangeExample()
     }
     printf("\n");
 }
+
+int main(void)
+{
+    CountInRangeExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -184,38 +197,32 @@ result = 0
 
 HmppResult HMPPI\_DistanceTransform\_3x3\_8u32f\_C1R\(const uint8\_t\* pSrc, int srcStep, float\* pDst, int dstStep, HmppiSize roiSize, float\* pMetrics\);
 
-其中pMetrics可以定义为如下数组：
+3×3 表示邻域大小。当前实现只读取 `pMetrics[0]` 和 `pMetrics[1]`，分别表示水平或垂直移动一步、对角移动一步的代价。
 
 - **曼哈顿距离**
 
     ```c
-    Ipp32f pMetrics[3*3] = {
-         1, 1, 1,
-         1, 0, 1,
-         1, 1, 1 
-    };
+    float pMetrics[2] = {1.0f, 2.0f};
     ```
 
-- **欧几里得距离**
+- **近似欧几里得距离**
 
     ```c
-    Ipp32f pMetrics[3*3] = {
-         1.4142f, 1.0f, 1.4142f,
-         1.0f,    0.0f, 1.0f,
-         1.4142f, 1.0f, 1.4142f
-     };
+    float pMetrics[2] = {1.0f, 1.4142f};
     ```
+
+需要欧几里得距离时，可参见 [TrueDistanceTransform](#truedistancetransform)。
 
 **参数**
 
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
-|pSrc|指向源向量的指针。|非空|输入|
+|pSrc|指向源图像的指针。|非空|输入|
 |srcStep|源图像中连续行起点之间的距离（以字节为单位）。|(0, INT_MAX]|输入|
-|pDst|指向目的向量的指针。|非空|输出|
+|pDst|指向目标图像的指针。|非空|输出|
 |dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|(0, INT_MAX]|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0, INT_MAX]，roiSize.height∈(0, INT_MAX]|输入|
-|pMetrics|该指针指向一个用户定义的邻域代价表，用于自定义距离传播规则。|非空|输入|
+|pMetrics|依次存放直移和对角移动的代价。|非空，至少含两个 float 元素|输入|
 
 **返回值**
 
@@ -227,22 +234,23 @@ HmppResult HMPPI\_DistanceTransform\_3x3\_8u32f\_C1R\(const uint8\_t\* pSrc, int
 |错误码|描述|
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|pSrc、pDst、pMetrics中存在空指针。|
-|HMPP_STS_STEP_ERR|srcStep小于或等于0。|
+|HMPP_STS_STEP_ERR|srcStep 或 dstStep 小于或等于 0。|
 |HMPP_STS_SIZE_ERR|roiSize.width或roiSize.height小于或等于0。|
 
 **示例**
 
 ```c
+// 直移和对角移动的代价均为 1，计算到最近零值像素的切比雪夫距离。
+#include <stdint.h>
 #include <stdio.h>
-#include "hmppi.h"
-#include "hmpp_type.h"
+#include "hmpp.h"
 void DistanceTransformExample()
 {
     HmppiSize roi = {5, 7};
     uint8_t src[45] = {1, 2, 3, 4, 5,
                        1, 2, 3, 4, 5,
                        1, 2, 3, 4, 5,
-                       1, 2, 3, 4, 5,
+                       1, 2, 0, 4, 5,
                        1, 2, 3, 4, 5,
                        1, 2, 3, 4, 5,
                        1, 2, 3, 4, 5,
@@ -252,16 +260,15 @@ void DistanceTransformExample()
     float dst[49] = {0};
     int32_t srcStep = 5 * sizeof(uint8_t);
     int32_t dstStep = 7 * sizeof(float);
-    float pMetrics[3*3] = {
-        1, 1, 1,
-        1, 0, 1,
-        1, 1, 1 
-    };
+    float pMetrics[2] = {1.0f, 1.0f};
     HmppResult res = HMPPI_DistanceTransform_3x3_8u32f_C1R(src, srcStep, dst, dstStep, roi, pMetrics);
     printf("result: %d\n", (int)res);
-    for (int i = 0; i < 7; i++) {
-        for (int j = 0; j < 7; j++) {
-            printf("%f ", dst[i * 7 + j]);
+    if (res != HMPP_STS_NO_ERR) {
+        return;
+    }
+    for (int i = 0; i < roi.height; i++) {
+        for (int j = 0; j < roi.width; j++) {
+            printf("%f ", dst[i * (dstStep / sizeof(float)) + j]);
         }
         printf("\n");
     }
@@ -277,20 +284,22 @@ int main()
 
 ```text
 result: 0
-1.00 2.00 3.00 2.00 2.00 0.00 0.00 
-1.00 2.00 3.00 2.00 1.00 0.00 0.00 
-1.00 2.00 3.00 2.00 1.00 0.00 0.00 
-1.00 2.00 3.00 2.00 1.00 0.00 0.00 
-1.00 2.00 3.00 2.00 1.00 0.00 0.00 
-1.00 4.00 3.00 2.00 1.00 0.00 0.00 
-5.00 4.00 3.00 2.00 1.00 0.00 0.00
+3.000000 3.000000 3.000000 3.000000 3.000000
+2.000000 2.000000 2.000000 2.000000 2.000000
+2.000000 1.000000 1.000000 1.000000 2.000000
+2.000000 1.000000 0.000000 1.000000 2.000000
+2.000000 1.000000 1.000000 1.000000 2.000000
+2.000000 2.000000 2.000000 2.000000 2.000000
+3.000000 3.000000 3.000000 3.000000 3.000000
 ```
+
+输出说明：示例将中心像素设为 0，逐行打印 7 行、每行 5 个像素到最近零值像素的距离。目标缓冲区每行末尾的两个填充元素不参与输出。
 
 ## Histogram
 
-此函数计算源图像每个通道的强度直方图，并将结果存储在hist数组中。实际操作为划分几个区间，指定图像统计的区域，计算区域内在各区间中的像素值的数量：
+此函数计算源图像每个通道的强度直方图，并将结果存储在hist数组中。实际过程为：先划分若干区间，再指定图像统计区域，最后统计区域内落在各区间中的像素数量：
 
-- levels是级别数组，长度为levelsLen，一个区间由levels相邻两个值组成，左闭右开；hist数组对区间内数进行统计，因此hist数组长度为levelsLen – 1。
+- levels是级别数组，长度为levelsLen，一个区间由levels相邻两个值组成，左闭右开；hist数组统计落入各区间的像素数量，因此hist数组长度为levelsLen – 1。
 - hist\[k\]是源图像像素src\(x, y\)的数量，该像素满足条件levels\[k\]<=src\(x,y\)<levels\[k+1\]。
 
 函数接口声明如下：
@@ -345,14 +354,14 @@ result: 0
 |srcStep|源图像中连续行的起点之间的距离，以字节为单位。|(0,INT_MAX]|输入|
 |roiSize|源图像ROI的大小，单位为像素。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
 |hist|指向计算直方图的指针。在多通道数据的情况下，hist是指向每个通道直方图的指针数组。|非空|输出|
-|datatype|源图像的数据类型。|HMPP8U、HMPP16UHMPP16S、HMPP32F|输入|
-|Levels|指向级别数组的指针。|非空|输入|
+|dataType|源图像的数据类型。|HMPP8U、HMPP16U、HMPP16S、HMPP32F|输入|
+|levels|指向级别数组的指针。|非空|输入|
 |lowerLevel|Uniform类型直方图的级别下边界，每个通道分开。|非空|输入|
 |upperLevel|Uniform类型直方图的级别上边界，每个通道分开。|非空|输入|
 |numChannels|通道数。|1、3、4|输入|
 |levelsLen|级别数组的长度。每个通道都有单独的级别数量。|各通道级别数组总长度不超过50,000,000。一般情况下，整型类接口级别数组长度不会超过该类型最小最大值之间整数的数量，浮点类接口级别数组长度也远不会达到50000000这个级别的数量。|输入|
 |policy（init函数中）|指向HistogramPolicy结构体的双重指针。|非空|输出|
-|policy（主函数中和release函数中）|指向Histogram结构体的指针。|非空|输入|
+|policy（主函数中和release函数中）|指向HistogramPolicy结构体的指针。|非空|输入|
 
 **返回值**
 
@@ -368,16 +377,20 @@ result: 0
 |HMPP_STS_HISTOLEVELS_ERR|级别数组长度小于2。|
 |HMPP_STS_NUMCHANNELS_ERR|通道数不是1、3、4其中一个。|
 |HMPP_STS_MALLOC_FAILED|函数中进行内存申请失败。|
-|HMPP_STS_OVERFLOW|各通道的总级别数组长度超过500000000。|
+|HMPP_STS_OVERFLOW|各通道的总级别数组长度超过50000000。|
 |HMPP_STS_POLICY_STATE_ERR|policy结构体标记值错误。|
 |HMPP_STS_STEP_ERR|srcStep小于或等于0。|
-|HMPP_STS_ROI_ERR|roiSize.width *通道数* 数据类型所占字节数 > 步长。|
+|HMPP_STS_ROI_ERR|roiSize.width × 通道数 × 数据类型所占字节数 > 步长。|
 |HMPP_STS_SIZE_ERR|roiSize.width或roiSize.height小于或等于0。|
 |HMPP_STS_RANGE_ERR|Init模式levels数组不是非递减序列，或Uniform模式lowerLevel大于upperLevel。|
 
 **示例**
 
 ```c
+// 为三个通道分别设置分组边界，统计各组像素数。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 void HistogramExample()
 {
     const int32_t numChannels = 3;
@@ -387,6 +400,7 @@ void HistogramExample()
                         203, 204, 205, 255, 255, 255, 209,
                         4, 5, 6, 7, 8, 9, 10 };
     int32_t srcStep = 7 * sizeof(uint8_t);
+    // 各通道分别有 3、4、5 个边界值，相邻边界形成 2、3、4 个统计区间。
     int32_t levelsLen[3] = {3, 4, 5};
     float p0[3] = {0, 105, 256};
     float p1[4] = {0, 100, 200, 256};
@@ -399,17 +413,20 @@ void HistogramExample()
     HmppResult result = HMPPI_HistogramInit(HMPP8U, levels, levelsLen, numChannels, &policy);
     if (result != HMPP_STS_NO_ERR) {
         printf("Histogram Init error: %d\n", result);
+        return;
     }
     result = HMPPI_Histogram_8u_C3R(src, srcStep, roiSize, hist, policy);
     if (result != HMPP_STS_NO_ERR) {
         printf("Histogram error: %d\n", result);
+        HMPPI_HistogramRelease(policy);
+        return;
     }
     HMPPI_HistogramRelease(policy);
 
     printf("hist:\n");
     for (int32_t i = 0; i < 3; i++){
         for (int32_t j = 0; j < levelsLen[i] - 1; j++){
-            printf("%d ", hist[i][j]);
+            printf("%u ", hist[i][j]);
         }
         printf("\n");
     }
@@ -448,14 +465,16 @@ hist:
 
     HmppResult HMPPI\_LabelMarkers\_16u8u\_C1R\(uint16\_t\* pSrc, int srcMarkerStep, uint8\_t\* pMarker, int dstMarkerStep, HmppiSize roiSize, int minLabel, int maxLabel, HmppiNorm norm, int\* pNumber\);
 
+**参数**
+
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
-|pMarker|指向源图像和目标图像感兴趣区域的指针（原地操作）。|非空|输入，输出|
+|pMarker|指向源图像和目标图像感兴趣区域的指针（原地操作）。|非空|输入、输出|
 |markerStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
 |roiSize|源图像和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0, INT_MAX]，roiSize.height∈(0, INT_MAX]|输入|
 |minLabel|最小标签值。|minLabel∈[1, 255], minLabel <= maxLabel|输入|
 |maxLabel|最大标签值。|maxLabel∈[1, 255], minLabel <= maxLabel|输入|
-|pSrcMarker|指向源图像感兴趣区域的指针（非原地操作）。|非空|输入|
+|pSrc|指向源图像感兴趣区域的指针（非原地操作）。|非空|输入|
 |pMarker|指向目标图像感兴趣区域的指针（非原地操作）。|非空|输出|
 |srcMarkerStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
 |dstMarkerStep|目标图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
@@ -471,18 +490,19 @@ hist:
 
 |错误码|描述|
 |--|--|
-|HMPP_STS_NULL_PTR_ERR|pMarker，pSrcMarker中存在空指针。|
+|HMPP_STS_NULL_PTR_ERR|pMarker、pSrc中存在空指针。|
 |HMPP_STS_STEP_ERR|markerStep小于或等于0。|
-|HMPP_STS_BAD_ARG_ERR|minLabel, maxLabel不在[1, 255]范围内或minLabel > maxLabel。|
+|HMPP_STS_BAD_ARG_ERR|minLabel、maxLabel不在[1, 255]范围内或minLabel > maxLabel。|
 |HMPP_STS_SIZE_ERR|roiSize.width或roiSize.height小于或等于0。|
 |HMPP_STS_MALLOC_FAILED|使用的辅助缓冲区分配失败。|
 
 **示例**
 
 ```c
+// 按四连通规则标记前景区域，并打印标签图。
+#include <stdint.h>
 #include <stdio.h>
-#include "hmppi.h"
-#include "hmpp_type.h"
+#include "hmpp.h"
 void LabelMarkersExample()
 {
     HmppiSize roi = {7, 6};
@@ -494,16 +514,18 @@ void LabelMarkersExample()
                         0, 0, 0, 0, 0, 0, 1,
                       };
     int32_t srcDstStep = 7 * sizeof(uint8_t);
-    HmppiPoint seed = {3, 3};
     uint8_t minLabel = 1;
     uint8_t maxLabel = 8;
     HmppiNorm norm = HMPP_NORML1;
     int number;
     HmppResult res = HMPPI_LabelMarkers_8u_C1IR(srcDst, srcDstStep, roi, minLabel, maxLabel,norm, &number);
     printf("result: %d\n", (int)res);
-    for (int i = 0; i < 7; i++) {
-        for (int j = 0; j < 7; j++) {
-            printf("%d ", srcDst[i * 7 + j]);
+    if (res != HMPP_STS_NO_ERR) {
+        return;
+    }
+    for (int i = 0; i < roi.height; i++) {
+        for (int j = 0; j < roi.width; j++) {
+            printf("%d ", srcDst[i * srcDstStep + j]);
         }
         printf("\n");
     }
@@ -525,7 +547,6 @@ result: 0
 0 0 0 0 1 1 0 
 0 0 3 0 0 0 0 
 0 0 0 0 0 0 4 
-0 0 0 0 0 0 0
 ```
 
 ## Min
@@ -577,8 +598,8 @@ result: 0
 |src|指向源图像感兴趣区域的指针。|非空|输入|
 |srcStep|源图像中连续行的起点之间的距离（以字节为单位）。|非负整数|输入|
 |roiSize|源图像和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|min|指向最小像素值的指针（用于单通道数据）。|非空|输入，输出|
-|min[]|包含源缓冲区中像素的最小通道值的数组（用于多通道数据）。|非空|输入，输出|
+|min|指向最小像素值的指针（用于单通道数据）。|非空|输入、输出|
+|min[]|包含源缓冲区中像素的最小通道值的数组（用于多通道数据）。|非空|输入、输出|
 
 **返回值**
 
@@ -593,12 +614,16 @@ result: 0
 |HMPP_STS_STEP_ERR|srcStep小于或等于0。|
 |HMPP_STS_ROI_ERR|roiSize.width > 步长。|
 |HMPP_STS_SIZE_ERR|roiSize.width或roiSize.height小于或等于0。|
-|HMPP_STS_NOT_EVEN_STEP_ERROR|srcStep不能被src所属数据类型的字节长度整除。|
+|HMPP_STS_NOT_EVEN_STEP_ERR|srcStep不能被src所属数据类型的字节长度整除。|
 
 **示例**
 
 ```c
-void ThresholdExample()
+// 在单通道图像的 ROI 内查找最小像素值。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
+void MinExample()
 {
     HmppiSize roi = {9,3};
     uint8_t src[52] = {  10, 4, 8, 13, 16, 20, 24, 28, 32, 36, 40, 44, 48, 
@@ -608,12 +633,12 @@ void ThresholdExample()
     int32_t srcStep = 13*sizeof(uint8_t);
     uint8_t min;
     HMPPI_Min_8u_C1R(src, srcStep, roi, &min);
-    printf("min=%d ", min);
+    printf("min = %d", min);
     printf("\n");
 }
 
 int main(){
-    ThresholdExample();
+    MinExample();
     return 0;
 }
 ```
@@ -655,16 +680,18 @@ min = 3
 
 |错误码|描述|
 |--|--|
-|HMPP_STS_NULL_PTR_ERR|src、max中存在空指针。|
-|HMPP_STS_STEP_ERR|srcStep小于或等于0。|
+|HMPP_STS_NULL_PTR_ERR|pSrc1、pSrc2、pDst中存在空指针。|
+|HMPP_STS_STEP_ERR|src1Step、src2Step、dstStep小于或等于0。|
 |HMPP_STS_SIZE_ERR|roiSize.width或roiSize.height小于或等于0。|
-|HMPP_STS_NOT_EVEN_STEP_ERROR|srcStep不能被src所属数据类型的字节长度整除。|
+|HMPP_STS_NOT_EVEN_STEP_ERR|src1Step、src2Step、dstStep不能被对应数据类型的字节长度整除。|
 
 **示例**
 
 ```c
-#include <hmpp.h>
+// 比较两幅图像的对应元素并输出较小值。
+#include <stdint.h>
 #include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 void MinEveryExample(void)
 {
@@ -763,11 +790,15 @@ dst = 1.64 1.63 -1.09 -3.77 -3.20 -0.43 -3.77 -4.83 0.19 -4.40
 |HMPP_STS_STEP_ERR|srcStep小于或等于0。|
 |HMPP_STS_ROI_ERR|roiSize.width > 步长。|
 |HMPP_STS_SIZE_ERR|roiSize.width或roiSize.height小于或等于0。|
-|HMPP_STS_NOT_EVEN_STEP_ERROR|srcStep不能被src所属数据类型的字节长度整除。|
+|HMPP_STS_NOT_EVEN_STEP_ERR|srcStep不能被src所属数据类型的字节长度整除。|
 
 **示例**
 
 ```c
+// 在浮点图像的 ROI 内查找最大像素值。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 void MaxExample()
 {
     HmppiSize roi = {6, 6};
@@ -786,9 +817,9 @@ void MaxExample()
     printf("result = %d \n vMax = ", result);
     if (result != HMPP_STS_NO_ERR) {
         printf("result error: %d\n", result);
+        return;
     }
-    printf("%f\n", vMax);
-    return 0;
+    printf("%.7e\n", vMax);
 }
 
 int main(void)
@@ -829,7 +860,7 @@ vMax = 8.5345428e+09
 
     HmppResult HMPPI\_Mean\_32f\_C1MR\(const float \*src, int32\_t srcStep, const uint8\_t \*mask, int32\_t maskStep, HmppiSize roiSize, double \*mean\);
 
-- **三通道均值**
+- **三通道均值：**
 
     HmppResult HMPPI\_Mean\_8u\_C3R\(const uint8\_t \*src, int32\_t srcStep, HmppiSize roiSize, double mean\[3\]\);
 
@@ -864,7 +895,11 @@ vMax = 8.5345428e+09
 |src|指向源图像感兴趣区域的指针。|非空|输入|
 |srcStep|源图像中连续行起点之间的距离（以字节为单位）。|非负整数|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0,INT_MAX]，roiSize.height∈(0,INT_MAX]|输入|
-|mean[]|保存源图像各通道平均像素值的数组（用于多通道函数）。|源图像像素数据类型取值范围|输入/输出|
+|mean|保存均值的目标缓冲区。单通道和指定通道接口写入一个 double 值，C3R 和 C4R 分别写入 3 和 4 个值。|非空|输出|
+|mask|带蒙版的接口使用的单通道图像。仅统计对应蒙版值非零的像素。|非空|输入|
+|maskStep|蒙版相邻两行起点的字节距离。|正整数，至少覆盖一行有效像素|输入|
+|coi|C3CMR 接口选择的通道编号。|1、2 或 3|输入|
+|hint|带此参数的浮点接口使用的算法提示。|参见 [HmppHintAlgorithm 枚举](../common.md#枚举类型)|输入|
 
 **返回值**
 
@@ -885,6 +920,10 @@ vMax = 8.5345428e+09
 **示例**
 
 ```c
+// 分别计算三个颜色通道的平均像素值。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 void MeanExample()
 {
     HmppiSize roi = {3, 4};
@@ -904,6 +943,12 @@ void MeanExample()
         printf("%lf ", mean[i]);
     }
     printf("\n");
+}
+
+int main(void)
+{
+    MeanExample();
+    return 0;
 }
 ```
 
@@ -951,6 +996,10 @@ result = 0
 **示例**
 
 ```c
+// 一次计算浮点图像中像素的均值和标准差。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 void Mean_StdDevExample()
 {
     HmppiSize roiSize = {3, 3};
@@ -966,6 +1015,12 @@ void Mean_StdDevExample()
     }
     printf("%lf %lf\n", pMean, pStdDev);
 }
+
+int main(void)
+{
+    Mean_StdDevExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -977,7 +1032,7 @@ result = 0
 
 ## TrueDistanceTransform
 
-计算源图像中每个非零像素到最近的零像素的欧式距离。
+计算源图像中每个非零像素到最近的零像素的欧几里得距离。
 
 函数接口声明如下：
 
@@ -987,9 +1042,9 @@ HmppResult HMPPI\_TrueDistanceTransform\_8u32f\_C1R\(const uint8\_t\* pSrc, int 
 
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
-|pSrc|指向源向量的指针。|非空|输入|
+|pSrc|指向源图像的指针。|非空|输入|
 |srcStep|源图像中连续行起点之间的距离（以字节为单位）。|(0, INT_MAX]|输入|
-|pDst|指向目的向量的指针。|非空|输出|
+|pDst|指向目标图像的指针。|非空|输出|
 |dstStep|目标图像中连续行的起点之间的距离（以字节为单位）。|(0, INT_MAX]|输入|
 |roiSize|源和目标图像感兴趣区域的大小（以像素为单位）。|roiSize.width∈(0, INT_MAX]，roiSize.height∈(0, INT_MAX]|输入|
 
@@ -1002,16 +1057,17 @@ HmppResult HMPPI\_TrueDistanceTransform\_8u32f\_C1R\(const uint8\_t\* pSrc, int 
 
 |错误码|描述|
 |--|--|
-|HMPP_STS_NULL_PTR_ERR|pSrc、pDst、pMetrics中存在空指针。|
+|HMPP_STS_NULL_PTR_ERR|pSrc、pDst中存在空指针。|
 |HMPP_STS_STEP_ERR|srcStep小于或等于0。|
 |HMPP_STS_SIZE_ERR|roiSize.width或roiSize.height小于或等于0。|
 
 **示例**
 
 ```c
+// 计算到最近零值像素的欧氏距离，结果以浮点数保存。
+#include <stdint.h>
 #include <stdio.h>
-#include "hmppi.h"
-#include "hmpp_type.h"
+#include "hmpp.h"
 void TrueDistanceTransformExample()
 {
     HmppiSize roi = {5, 7};
@@ -1056,3 +1112,9 @@ result: 0
 2.83 2.24 2.00 2.24 2.83 0.00 0.00 
 3.61 3.16 3.00 3.16 3.61 0.00 0.00
 ```
+
+## 修订记录
+
+| 文档版本 | 发布日期 | 修改说明 |
+| --- | --- | --- |
+| 01 | 2026-12-30 | 第一次正式发布。 |

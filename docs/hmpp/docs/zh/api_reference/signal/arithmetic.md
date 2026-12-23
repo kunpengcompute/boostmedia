@@ -1,6 +1,18 @@
 # 算术与逻辑运算
 
+本页介绍信号向量的算术运算、按位逻辑运算和阈值处理。请根据输入类型、是否原地写回以及缩放要求选择接口。
+
 [返回模块目录](index.md) | [返回HMPP API参考](../../api_reference.md)
+
+**本页索引**
+
+- [Abs](#abs) · [Add](#add) · [AddC](#addc) · [AddProduct](#addproduct) · [AddProductC](#addproductc)
+- [And](#and) · [AndC](#andc) · [Div](#div) · [DivC](#divc) · [DivCRev](#divcrev)
+- [DivRound](#divround) · [Inv](#inv) · [LShiftC](#lshiftc) · [MMul](#mmul) · [Mul](#mul)
+- [MulC](#mulc) · [Not](#not) · [Or](#or) · [OrC](#orc) · [RShiftC](#rshiftc)
+- [Sqr](#sqr) · [Sub](#sub) · [SubC](#subc) · [SubCRev](#subcrev) · [Threshold](#threshold)
+- [ThresholdNorm](#thresholdnorm) · [ThresholdAbs](#thresholdabs) · [ThresholdVal](#thresholdval) · [ThresholdAbsVal](#thresholdabsval) · [ThresholdInv](#thresholdinv)
+- [Xor](#xor) · [XorC](#xorc)
 
 ## Abs
 
@@ -22,9 +34,9 @@
 
 - **整型数的原地操作：**
 
-    HmppResult HMPPS\_Abs\_16s\_I\(int16\_s\* srcDst, int32\_t len\);
+    HmppResult HMPPS\_Abs\_16s\_I\(int16\_t\* srcDst, int32\_t len\);
 
-    HmppResult HMPPS\_Abs\_32s\_I\(int32\_s\* srcDst, int32\_t len\);
+    HmppResult HMPPS\_Abs\_32s\_I\(int32\_t\* srcDst, int32\_t len\);
 
 - **浮点数的原地操作：**
 
@@ -56,6 +68,9 @@
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 void AbsExample(void)
 {
@@ -74,6 +89,12 @@ void AbsExample(void)
         printf(" %.2f", dst[i]);
     }
     printf("\n");
+}
+
+int main(void)
+{
+    AbsExample();
+    return 0;
 }
 ```
 
@@ -169,9 +190,10 @@ dst = 1.64 1.63 1.09 0.71 3.20 0.43 0.41 4.83 5.36 4.40
 |src1|指向第一个源向量的指针。|非空|输入|
 |src2|指向第二个源向量的指针。|非空|输入|
 |dst|指向目的向量的指针。|非空|输出|
+|src|原地操作中只读的源向量，与 srcDst 的对应元素参与运算。|非空|输入|
 |srcDst|指向原地操作向量的指针。|非空|输入/输出|
 |len|向量长度。|(0,INT_MAX]|输入|
-|scale|缩放系数。|(0, inf)且为2<sup>n</sup>|输入|
+|scale|缩放因子。|(0,INF)且为2<sup>n</sup>|输入|
 
 **返回值**
 
@@ -184,11 +206,14 @@ dst = 1.64 1.63 1.09 0.71 3.20 0.43 0.41 4.83 5.36 4.40
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|src1、src2、dst、src、srcDst这几个入参中存在空指针。|
 |HMPP_STS_SIZE_ERR|len小于或等于0。|
-|HMPP_STS_SCALE_ERR|scale不在(0,INF)范围内或输入为NAN。|
+|HMPP_STS_SCALE_ERR|scale不在(0,INF)范围内或输入为NaN。|
 
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 9
 void AddExample(void)
 {
@@ -206,6 +231,12 @@ void AddExample(void)
     for (int32_t i = 0; i < BUFFER_SIZE_T; i++) {
         printf("%d ", dst[i]);
     }
+}
+
+int main(void)
+{
+    AddExample();
+    return 0;
 }
 ```
 
@@ -287,8 +318,8 @@ dst = 2020707937 -1284346868 -1 -844921813 -1 -1662286966 -1860462800 -519175658
 |dst|指向目的向量的指针。|非空|输出|
 |srcDst|指向原地操作向量的指针。|非空|输入/输出|
 |len|向量长度。|(0,INT_MAX]|输入|
-|scale|缩放系数。|(0,INF)且输入为2<sup>n</sup>|输入|
-|rndMode|舍入模式。定义在枚举类型HmppRoundMode中，请参见枚举类型。|枚举体HmppRoundMode元素：HMPP_RND_ZEROHMPP_RND_NEARHMPP_RND_FINANCIAL|输入|
+|scale|缩放因子。|(0,INF)且输入为2<sup>n</sup>|输入|
+|rndMode|[舍入模式](../common.md#枚举类型)。|HMPP_RND_ZERO 向零截断。HMPP_RND_NEAR 取最近整数，等距时取偶数。HMPP_RND_FINANCIAL 使用四舍五入。|输入|
 
 **返回值**
 
@@ -306,6 +337,9 @@ dst = 2020707937 -1284346868 -1 -844921813 -1 -1662286966 -1860462800 -519175658
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 void AddCExample(void)
 {
@@ -327,6 +361,12 @@ void AddCExample(void)
     }
     printf("\n");
 }
+
+int main(void)
+{
+    AddCExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -340,7 +380,7 @@ dst = 0  1  2  3  4  6  128  128  10  26
 
 两向量的乘积与目的向量相加。
 
-计算公式如下：_srcDst\[n\] = srcDst\[n\] + src1\[n\] \* src2\[n\]_，n的范围为\[0，len\)。
+计算公式如下：_srcDst\[n\] = srcDst\[n\] + src1\[n\] \* src2\[n\]_，n的范围为\[0, len\)。
 
 函数接口声明如下：
 
@@ -370,7 +410,7 @@ dst = 0  1  2  3  4  6  128  128  10  26
 |src2|指向第二个源向量的指针。|非空|输入|
 |srcDst|指向目的向量的指针。|非空|输入/输出|
 |len|向量长度。|(0,INT_MAX]|输入|
-|scale|缩放系数。|(0,INF)且输入为2<sup>n</sup>|输入|
+|scale|缩放因子。|(0,INF)且输入为2<sup>n</sup>|输入|
 
 **返回值**
 
@@ -388,20 +428,26 @@ dst = 0  1  2  3  4  6  128  128  10  26
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 void AddProductExample(void)
 {
     Hmpp64fc src1[BUFFER_SIZE_T] = {
-        12130, -6322,  19151, -18246, 26700,  -6189, 10090, -5686, -17433, -29849,
-        -1064, -12397, 9846,  -18348, -27613, 9270,  12561, 24201, -8793,  -3989
+        {12130, -6322}, {19151, -18246}, {26700, -6189}, {10090, -5686},
+        {-17433, -29849}, {-1064, -12397}, {9846, -18348}, {-27613, 9270},
+        {12561, 24201}, {-8793, -3989}
     };
     Hmpp64fc src2[BUFFER_SIZE_T] = {
-        -26409, -11074, -16480, -2962, 8889,   15810, -25568, -16638, 15040,  13349,
-        23212,  -27356, 6691,   26146, -17678, 15252, -20052, 25113,  -16404, 24897
+        {-26409, -11074}, {-16480, -2962}, {8889, 15810}, {-25568, -16638},
+        {15040, 13349}, {23212, -27356}, {6691, 26146}, {-17678, 15252},
+        {-20052, 25113}, {-16404, 24897}
     };
     Hmpp64fc srcDst[BUFFER_SIZE_T] = {
-        -26409, -11074, -16480, -2962, 8889,   15810, -25568, -16638, 15040,  13349,
-        23212,  -27356, 6691,   26146, -17678, 15252, -20052, 25113,  -16404, 24897
+        {-26409, -11074}, {-16480, -2962}, {8889, 15810}, {-25568, -16638},
+        {15040, 13349}, {23212, -27356}, {6691, 26146}, {-17678, 15252},
+        {-20052, 25113}, {-16404, 24897}
     };
     int32_t i;
 
@@ -412,8 +458,14 @@ void AddProductExample(void)
     }
 
     for (i = 0; i < BUFFER_SIZE_T; i++) {
-        printf(" %f ", srcDst[i]);
+        printf(" (%f, %f)", srcDst[i].re, srcDst[i].im);
     }
+}
+
+int main(void)
+{
+    AddProductExample();
+    return 0;
 }
 ```
 
@@ -421,14 +473,16 @@ void AddProductExample(void)
 
 ```text
 result = 0
- dst = -390377407.000000  -369669612.000000  335193279.000000  -352610356.000000  136277021.000000  -363806688.000000  545613085.000000  346738896.000000  -859652937.000000  243538101.000000
+ dst = (-390377407.000000, 32619004.000000) (-369669612.000000, 243965856.000000) (335193279.000000, 367128789.000000) (-352610356.000000, -22514410.000000) (136277021.000000, -681628728.000000) (-363806688.000000, -258679736.000000) (545613085.000000, 134693194.000000) (346738896.000000, -585013284.000000) (-859652937.000000, -169808946.000000) (243538101.000000, -153458868.000000)
 ```
+
+输出说明：每对括号内依次显示一个累加结果的实部和虚部。
 
 ## AddProductC
 
 源向量和常量的乘积与目的向量相加。
 
-计算公式为：![](../../figures/zh-cn_formulaimage_0000002550041395.png)。
+计算公式为：![将源向量每个元素与常量 val 的乘积累加到 srcDst 对应元素](../../figures/zh-cn_formulaimage_0000002550041395.png)。
 
 函数接口声明如下：
 
@@ -462,6 +516,9 @@ HmppResult HMPPS\_AddProductC\_64f\(const double \*src, const double val, double
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void AddProductCExample(void)
@@ -480,6 +537,12 @@ void AddProductCExample(void)
     for (i = 0; i < BUFFER_SIZE_T; i++) {
         printf(" %f ", dst[i]);
     }
+}
+
+int main(void)
+{
+    AddProductCExample();
+    return 0;
 }
 ```
 
@@ -519,6 +582,7 @@ dst =  -0.000000  0.000000  72984.000000  -53400.000000  11378.000000  -10180.00
 |src1|指向第一个源向量的指针。|非空|输入|
 |src2|指向第二个源向量的指针。|非空|输入|
 |dst|指向目的向量的指针。|非空|输出|
+|src|原地操作中只读的源向量，与 srcDst 的对应元素参与运算。|非空|输入|
 |srcDst|指向原地操作向量的指针。|非空|输入/输出|
 |len|向量长度。|(0,INT_MAX]|输入|
 
@@ -537,6 +601,9 @@ dst =  -0.000000  0.000000  72984.000000  -53400.000000  11378.000000  -10180.00
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 9
 
 void AndExample(void)
@@ -555,13 +622,19 @@ void AndExample(void)
         printf("%d ", dst[i]);
     }
 }
+
+int main(void)
+{
+    AndExample();
+    return 0;
+}
 ```
 
 运行结果：
 
 ```text
 result = 0
-dst = 0 0 45 214 22 2 0 32 0
+ dst = 0 0 37 214 22 2 0 32 0
 ```
 
 ## AndC
@@ -605,12 +678,15 @@ dst = 0 0 45 214 22 2 0 32 0
 
 |错误码|描述|
 |--|--|
-|HMPP_STS_NULL_PTR_ERR|src1、src2、dst、srcDst这几个入参中存在空指针。|
+|HMPP_STS_NULL_PTR_ERR|src、dst、srcDst这几个入参中存在空指针。|
 |HMPP_STS_SIZE_ERR|len小于或等于0。|
 
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void AndCExample(void)
@@ -627,6 +703,12 @@ void AndCExample(void)
     for (i = 0; i < BUFFER_SIZE_T; i++) {
         printf(" %d ", dst[i]);
     }
+}
+
+int main(void)
+{
+    AndCExample();
+    return 0;
 }
 ```
 
@@ -647,7 +729,7 @@ dst = 22334 32550 13110 1798 22334 32550 13110 1798 22334 32550
 
     HmppResult HMPPS\_Div\_8u\_S\(const uint8\_t\* src1, const uint8\_t\* src2, uint8\_t\* dst, int32\_t len, double scale\);
 
-    HmppResult HMPPS\_Div\_16u\_S\(const uint16\* src1, const uint16\_t src2, uint16\_t dst, int32\_t len, double scale\);
+    HmppResult HMPPS\_Div\_16u\_S\(const uint16\_t\* src1, const uint16\_t\* src2, uint16\_t\* dst, int32\_t len, double scale\);
 
     HmppResult HMPPS\_Div\_16s\_S\(const int16\_t\* src1, const int16\_t\* src2, int16\_t\* dst, int32\_t len, double scale\);
 
@@ -696,6 +778,7 @@ dst = 22334 32550 13110 1798 22334 32550 13110 1798 22334 32550
 |src1|指向除数向量的指针。|非空|输入|
 |src2|指向被除数向量的指针。|非空|输入|
 |dst|指向目的向量的指针。|非空|输出|
+|src|原地操作中只读的源向量，与 srcDst 的对应元素参与运算。|非空|输入|
 |srcDst|指向原地操作向量的指针。|非空|输入/输出|
 |len|向量长度。|(0,INT_MAX]|输入|
 |scale|缩放因子。|(0,INF)且输入为2<sup>n</sup>|输入|
@@ -711,12 +794,15 @@ dst = 22334 32550 13110 1798 22334 32550 13110 1798 22334 32550
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|输入参数中出现空指针，src1、src2、dst、src、srcDst不允许为空。|
 |HMPP_STS_SIZE_ERR|参数len必须大于0。|
-|HMPP_STS_DIV_BY_ZERO_ERR|除0错误。|
-|HMPP_STS_SCALE_ERR|scale不在(0,INF)范围内或输入为nan。|
+|HMPP_STS_DIV_BY_ZERO|除0错误。|
+|HMPP_STS_SCALE_ERR|scale不在(0,INF)范围内或输入为NaN。|
 
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 void DivExample(void)
 {
@@ -735,12 +821,18 @@ void DivExample(void)
     }
     printf("\n");
 }
+
+int main(void)
+{
+    DivExample();
+    return 0;
+}
 ```
 
 运行结果：
 
 ```text
-result = 0.
+result = 0
 dst = -3.17  -5.60  -0.79  14.27  1.86  1.44  -22.41  2.37  -0.01  2.32
 ```
 
@@ -801,7 +893,7 @@ dst = -3.17  -5.60  -0.79  14.27  1.86  1.44  -22.41  2.37  -0.01  2.32
 |dst|指向目的向量的指针。|非空|输出|
 |srcDst|直接在向量上进行运算，充当源向量和目标向量。|非空|输入/输出|
 |len|向量长度。|(0,INT_MAX]|输入|
-|scale|缩放系数。|(0,INF)且输入为2<sup>n</sup>|输入|
+|scale|缩放因子。|(0,INF)且输入为2<sup>n</sup>|输入|
 
 **返回值**
 
@@ -820,6 +912,9 @@ dst = -3.17  -5.60  -0.79  14.27  1.86  1.44  -22.41  2.37  -0.01  2.32
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 void DivCExample(void)
 {
@@ -837,6 +932,12 @@ void DivCExample(void)
         printf(" %.2f", dst[i]);
     }
     printf("\n");
+}
+
+int main(void)
+{
+    DivCExample();
+    return 0;
 }
 ```
 
@@ -890,11 +991,14 @@ dst = 1.22  1.02  0.38  1.28  1.19  0.50  0.06  0.47  0.56 -0.14
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|输入参数中出现空指针，src、dst、srcDst不允许为空。|
 |HMPP_STS_SIZE_ERR|参数len必须大于0。|
-|HMPP_STS_DIV_BY_ZERO|除数为0。|
+|HMPP_STS_DIV_BY_ZERO|除数向量中存在零元素。非原地操作的除数为 src，原地操作的除数为 srcDst。该状态码的值为 300。|
 
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 void DivCRevExample(void)
 {
@@ -912,6 +1016,12 @@ void DivCRevExample(void)
         printf(" %.2f", dst[i]);
     }
     printf("\n");
+}
+
+int main(void)
+{
+    DivCRevExample();
+    return 0;
 }
 ```
 
@@ -954,7 +1064,7 @@ dst = 1.32 0.96 10.91 1.60 0.83 3.46 0.78 2.42 0.79 0.81
 |src|指向原地操作中除数向量的指针。|非空|输入|
 |srcDst|指向原地操作中被除数向量的指针。|非空|输入/输出|
 |len|向量长度。|(0,INT_MAX]|输入|
-|rndMode|舍入模式。定义在枚举类型HmppRoundMode中，请参见枚举类型。|枚举体HmppRoundMode元素：HMPP_RND_ZEROHMPP_RND_NEARHMPP_RND_FINANCIAL|输入|
+|rndMode|[舍入模式](../common.md#枚举类型)。|HMPP_RND_ZERO 向零截断。HMPP_RND_NEAR 取最近整数，等距时取偶数。HMPP_RND_FINANCIAL 使用四舍五入。|输入|
 |scale|缩放因子。|(0,INF)且输入为2<sup>n</sup>|输入|
 
 **返回值**
@@ -968,30 +1078,42 @@ dst = 1.32 0.96 10.91 1.60 0.83 3.46 0.78 2.42 0.79 0.81
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|src1、src2、dst、src、srcDst这几个入参中存在空指针。|
 |HMPP_STS_SIZE_ERR|len小于或等于0。|
-|HMPP_STS_DIV_BY_ZERO|除0错误。|
-|HMPP_STS_ROUND_MODEL_NOT_SUPPORTED_ERR|不支持的舍入模式。|
+|HMPP_STS_DIV_BY_ZERO|检测到除数为零。非原地操作的除数为 src1，原地操作的除数为 src。该状态码的值为 300。|
 |HMPP_STS_SCALE_ERR|scale不在(0,INF)范围内或输入为NaN。|
+
+**注意**
+
+HMPP 2.6.3 的 `HMPPS_Div_Round_8u_S` 和 `HMPPS_Div_Round_8u_IS` 每次处理 32 个元素。如果零除数仅出现在末尾不足 32 个元素的部分，函数可能返回 `HMPP_STS_NO_ERR`。需要排除零除数时，请在调用前检查除数向量。
 
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 void DivRoundExample(void)
 {
     int16_t src1[BUFFER_SIZE_T] = {5, 8, 1, 8, 4, 1, 4, 8, 11, 8};
     int16_t src2[BUFFER_SIZE_T] = {4, 9, 1, 9, -1, 10, 7, 8, 1, 6};
     int16_t dst[BUFFER_SIZE_T] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-    int16_t i, result;
-    result = HMPPS_Div_Round_16s_S(src1, src2, dst, BUFFER_SIZE_T, HMPP_RND_ZERO, 0.5);
+    int32_t i;
+    HmppResult result = HMPPS_Div_Round_16s_S(src1, src2, dst, BUFFER_SIZE_T, HMPP_RND_ZERO, 0.5);
     printf("result = %d\n", result);
     if (result != HMPP_STS_NO_ERR) {
         return;
     }
     printf("dst =");
     for (i = 0; i < BUFFER_SIZE_T; i++) {
-        printf(" %.2f", dst[i]);
+        printf(" %d", dst[i]);
     }
     printf("\n");
+}
+
+int main(void)
+{
+    DivRoundExample();
+    return 0;
 }
 ```
 
@@ -1004,7 +1126,7 @@ dst = 1 2 2 2 0 20 3 2 0 1
 
 ## Inv
 
-将向量的元素反转。
+计算向量中每个元素的倒数。
 
 函数接口声明如下：
 
@@ -1033,6 +1155,9 @@ HmppResult HMPPS\_Inv\_32f\(const float \*src, float \*dst, int32\_t len\);
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 void InvExample(void)
 {
@@ -1065,7 +1190,7 @@ dst = 0.61 0.61 -0.92 1.41 -0.31 -2.33 2.44 -0.21 0.19 -0.23
 
 ## LShiftC
 
-向量不饱和左移，包含8u，16u，16s，32s四种数据类型。不饱和左移不会对左移后的数据进行饱和处理，也不会保留有符号数的符号位。
+向量不饱和左移，包含8u、16u、16s、32s四种数据类型。不饱和左移不会对左移后的数据进行饱和处理，也不会保留有符号数的符号位。
 
 函数接口声明如下：
 
@@ -1106,13 +1231,16 @@ HmppResult HMPPS\_LShiftC\_32s\_I\(int32\_t val, int32\_t\* srcDst, int32\_t len
 
 |错误码|描述|
 |--|--|
-|HMPP_STS_NULL_PTR_ERR|src，dst或srcDst为空指针。|
+|HMPP_STS_NULL_PTR_ERR|src、dst或srcDst为空指针。|
 |HMPP_STS_SIZE_ERR|len小于或等于0。|
 |HMPP_STS_SHIFT_ERR|val小于0。|
 
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 9
 
 void LShiftCExample()
@@ -1131,6 +1259,12 @@ void LShiftCExample()
         printf("%d ", dst[i]);
     }
 }
+
+int main(void)
+{
+    LShiftCExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -1144,19 +1278,19 @@ dst = 0 2 4 6 8 10 12 14 254
 
 矩阵乘法。
 
-![](../../figures/zh-cn_formulaimage_0000002518281586.png)
+![矩阵乘法 C = op(A) × op(B)](../../figures/zh-cn_formulaimage_0000002518281586.png)
 
 op\(A\)为m\*k矩阵，op\(B\)为k\*n矩阵，C为m\*n矩阵。
 
 函数接口声明如下：
 
-HmppResult HMPPS\_MMul\_32f\(const float\* src1, const float \*src2, float dst, int32\_t mlen, int32\_t nlen, int32\_t klen\);
+HmppResult HMPPS\_MMul\_32f\(const float\* src1, const float \*src2, float *dst, int32\_t mlen, int32\_t nlen, int32\_t klen\);
 
-HmppResult HMPPS\_MMul\_64f\(const double\* src1, const double \*src2, double dst, int32\_t mlen, int32\_t nlen, int32\_t klen\);
+HmppResult HMPPS\_MMul\_64f\(const double\* src1, const double \*src2, double *dst, int32\_t mlen, int32\_t nlen, int32\_t klen\);
 
-HmppResult HMPPS\_MMul\_32fc\(const Hmpp32fc \* src1, const Hmpp32fc \*src2, Hmpp32fc dst, int32\_t mlen, int32\_t nlen, int32\_t klen\);
+HmppResult HMPPS\_MMul\_32fc\(const Hmpp32fc \* src1, const Hmpp32fc \*src2, Hmpp32fc *dst, int32\_t mlen, int32\_t nlen, int32\_t klen\);
 
-HmppResult HMPPS\_MMul\_64fc\(const Hmpp64fc \* src1, const Hmpp64fc \*src2, Hmpp64fc dst, int32\_t mlen, int32\_t nlen, int32\_t klen\);
+HmppResult HMPPS\_MMul\_64fc\(const Hmpp64fc \* src1, const Hmpp64fc \*src2, Hmpp64fc *dst, int32\_t mlen, int32\_t nlen, int32\_t klen\);
 
 **参数**
 
@@ -1179,7 +1313,7 @@ HmppResult HMPPS\_MMul\_64fc\(const Hmpp64fc \* src1, const Hmpp64fc \*src2, Hmp
 |错误码|描述|
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|表明src1、src2或dst指针至少有一个为空。|
-|HMPP_STS_SIZE_ERR|表明入参mlen，nlen或klen小于或等于0。|
+|HMPP_STS_SIZE_ERR|表明入参mlen、nlen或klen小于或等于0。|
 |HMPP_STS_NO_ERR|表明没有错误。|
 
 **注意**
@@ -1189,6 +1323,9 @@ HmppResult HMPPS\_MMul\_64fc\(const Hmpp64fc \* src1, const Hmpp64fc \*src2, Hmp
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE1_T 12
 #define BUFFER_SIZE2_T 16
 void MMulExample(void)
@@ -1214,6 +1351,12 @@ void MMulExample(void)
         printf(" %f", dst[i]);
     }
     printf("\n");
+}
+
+int main(void)
+{
+    MMulExample();
+    return 0;
 }
 ```
 
@@ -1308,7 +1451,7 @@ dst = -0.197267 -0.091180 0.088997 0.216399 0.161806 0.171213 0.097149 0.076245 
 |dst|指向目的向量的指针。|非空|输出|
 |srcDst|指向原地操作向量的指针。|非空|输入/输出|
 |len|向量长度。|(0,INT_MAX]|输入|
-|scale|缩放因子。|(0, inf)且为2<sup>n</sup>|输入|
+|scale|缩放因子。|(0,INF)且为2<sup>n</sup>|输入|
 
 **返回值**
 
@@ -1326,6 +1469,9 @@ dst = -0.197267 -0.091180 0.088997 0.216399 0.161806 0.171213 0.097149 0.076245 
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 void MulExample(void)
 {
@@ -1345,6 +1491,12 @@ void MulExample(void)
         printf(" %d", dst[i]);
     }
     printf("\n");
+}
+
+int main(void)
+{
+    MulExample();
+    return 0;
 }
 ```
 
@@ -1430,7 +1582,7 @@ dst = 64 0 32 0 190 0 63 3 63 3
 |dst|指向目的向量的指针。|非空|输出|
 |srcDst|指向原地操作向量的指针。|非空|输入/输出|
 |len|向量长度。|(0,INT_MAX]|输入|
-|scale|缩放因子。|(0, inf)且为2<sup>n</sup>|输入|
+|scale|缩放因子。|(0,INF)且为2<sup>n</sup>|输入|
 
 **返回值**
 
@@ -1448,6 +1600,9 @@ dst = 64 0 32 0 190 0 63 3 63 3
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void MulCExample(void)
@@ -1464,6 +1619,12 @@ void MulCExample(void)
         printf(" %d", srcDst[i]);
     }
     printf("\n");
+}
+
+int main(void)
+{
+    MulCExample();
+    return 0;
 }
 ```
 
@@ -1516,6 +1677,9 @@ srcDst = 255 0 255 0 255 7 255 14 255 20
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 9
 
 void NotExample()
@@ -1533,6 +1697,12 @@ void NotExample()
     for (i = 0; i < BUFFER_SIZE_T; i++) {
         printf("%d ", dst[i]);
     }
+}
+
+int main(void)
+{
+    NotExample();
+    return 0;
 }
 ```
 
@@ -1572,6 +1742,7 @@ dst = 57 85 233 240 242 209 34 10 99
 |src1|指向第一个源向量的指针。|非空|输入|
 |src2|指向第二个源向量的指针。|非空|输入|
 |dst|指向目的向量的指针。|非空|输出|
+|src|原地操作中只读的源向量，与 srcDst 的对应元素参与运算。|非空|输入|
 |srcDst|指向原地操作向量的指针。|非空|输入/输出|
 |len|向量长度。|(0,INT_MAX]|输入|
 
@@ -1590,6 +1761,9 @@ dst = 57 85 233 240 242 209 34 10 99
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 9
 void OrExample()
 {
@@ -1608,6 +1782,12 @@ void OrExample()
         printf("%d ", dst[i]);
     }
 }
+
+int main(void)
+{
+    OrExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -1617,7 +1797,7 @@ result = 0
 dst = 127 253 243 235 127 253 255 135 252
 ```
 
-## Orc
+## OrC
 
 常量与向量中的每个元素按位或。
 
@@ -1664,6 +1844,9 @@ dst = 127 253 243 235 127 253 255 135 252
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 9
 void OrCExample()
 {
@@ -1682,6 +1865,12 @@ void OrCExample()
         printf("%d ", dst[i]);
     }
 }
+
+int main(void)
+{
+    OrCExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -1693,11 +1882,11 @@ dst = 255 255 255 255 255 255 255 255 255
 
 ## RShiftC
 
-向量右移，包含8u，16u，16s，32s四种数据类型。右移会保留有符号整数的符号位，并从左侧填符号位。
+向量右移，包含8u、16u、16s、32s四种数据类型。右移会保留有符号整数的符号位，并从左侧填符号位。
 
 函数接口声明如下：
 
-**整型数的左移：**
+**整型数的右移：**
 
 HmppResult HMPPS\_RShiftC\_8u\(const uint8\_t\* src, int32\_t val, uint8\_t\* dst, int32\_t len\);
 
@@ -1720,9 +1909,9 @@ HmppResult HMPPS\_RShiftC\_32s\_I\(int32\_t val, int32\_t\* srcDst, int32\_t len
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
 |src|指向输入向量的指针。|非空|输入|
-|dst|指向左移后输出向量的指针。|非空|输出|
+|dst|指向右移后输出向量的指针。|非空|输出|
 |srcDst|指向原地操作向量的指针。|非空|输入/输出|
-|val|左移位数。|非负|输入|
+|val|右移位数。|非负|输入|
 |len|向量长度。|(0,INT_MAX]|输入|
 
 **返回值**
@@ -1734,22 +1923,25 @@ HmppResult HMPPS\_RShiftC\_32s\_I\(int32\_t val, int32\_t\* srcDst, int32\_t len
 
 |错误码|描述|
 |--|--|
-|HMPP_STS_NULL_PTR_ERR|src，dst或srcDst为空指针。|
+|HMPP_STS_NULL_PTR_ERR|src、dst或srcDst为空指针。|
 |HMPP_STS_SIZE_ERR|len小于或等于0。|
 |HMPP_STS_SHIFT_ERR|val小于0。|
 
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 9
 
-void RShiftCExample()
+void RShiftCExample(void)
 {
     uint8_t src[BUFFER_SIZE_T] = {0, 1, 2, 3, 4, 5, 6, 7, 255};
-    uint8_t dst[BUFFER_SIZE_T] = {};
+    uint8_t dst[BUFFER_SIZE_T] = {0};
     int32_t i;
 
-    HmppResult result = HMPPS_LShiftC_8u(src, 1, dst, BUFFER_SIZE_T);
+    HmppResult result = HMPPS_RShiftC_8u(src, 1, dst, BUFFER_SIZE_T);
     printf("result = %d \ndst =", result);
     if (result != HMPP_STS_NO_ERR) {
         return;
@@ -1759,20 +1951,26 @@ void RShiftCExample()
         printf("%d ", dst[i]);
     }
 }
+
+int main(void)
+{
+    RShiftCExample();
+    return 0;
+}
 ```
 
 运行结果：
 
 ```text
 result = 0
-dst = 0 2 4 6 8 10 12 14 254
+dst = 0 0 1 1 2 2 3 3 127
 ```
 
 ## Sqr
 
-这些函数计算src指向的每个元素的平方，然后把数据存放到dst指向的内存中，计算过程为：![](../../figures/zh-cn_formulaimage_0000002550041595.png)。
+这些函数计算src指向的每个元素的平方，然后把数据存放到dst指向的内存中，计算过程为：![对源向量逐元素平方并写入目标向量](../../figures/zh-cn_formulaimage_0000002550041595.png)。
 
-使用in-place方式进行计算时，函数内部从srcDst中取出数据进行计算，获得的计算结果又写入到srcDst指向的内存区域中，即可表示为：![](../../figures/zh-cn_formulaimage_0000002518281852.png)。
+使用in-place方式进行计算时，函数内部从srcDst中取出数据进行计算，获得的计算结果又写入到srcDst指向的内存区域中，即可表示为：![将 srcDst 中的每个元素原地替换为其平方](../../figures/zh-cn_formulaimage_0000002518281852.png)。
 
 计算一个整数的平方时，输出结果可能会超出对应数据类型的取值范围而饱和，为了获取更精确的结果，需要使用比例因子。
 
@@ -1820,7 +2018,7 @@ dst = 0 2 4 6 8 10 12 14 254
 
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
-|dst|指向目的向量的指针。|非空|输入|
+|dst|指向目的向量的指针。|非空|输出|
 |src|指向源向量的指针。|非空|输入|
 |srcDst|指向源数据目的地址的指针。|非空|输入/输出|
 |len|向量长度。|(0,INT_MAX]|输入|
@@ -1842,6 +2040,9 @@ dst = 0 2 4 6 8 10 12 14 254
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void SqrExample(void)
@@ -1861,6 +2062,12 @@ void SqrExample(void)
         printf(" %f", dst[i]);
     }
     printf("\n");
+}
+
+int main(void)
+{
+    SqrExample();
+    return 0;
 }
 ```
 
@@ -1905,7 +2112,7 @@ dst = 2.689600 2.656900 1.188100 0.504100 10.240001 0.184900 0.168100 23.328899 
 
     HmppResult HMPPS\_Sub\_16sc\_S\(const Hmpp16sc \*src1, const Hmpp16sc \*src2, Hmpp16sc \*dst, int32\_t len, double scale\);
 
-    HmppResult HMPPS\_Sub\_32sc\_S\(const Hmpp32sc \*src1, const Hmpp32sc \*src2, Hmpp32sc \*dst, int32\_t len, int32\_t scale\);
+    HmppResult HMPPS\_Sub\_32sc\_S\(const Hmpp32sc \*src1, const Hmpp32sc \*src2, Hmpp32sc \*dst, int32\_t len, double scale\);
 
 - **整型数的原地操作：**
 
@@ -1963,12 +2170,16 @@ dst = 2.689600 2.656900 1.188100 0.504100 10.240001 0.184900 0.168100 23.328899 
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 void SubExample(void)
 {
     float src1[BUFFER_SIZE_T] = { -1.40, 10.85, 7.26, 8.98, 0.26, 6.47, 10.42, 8.64, 3.22, 10.90};    
     float src2[BUFFER_SIZE_T] = { 10.11, 4.27, 0.53, 4.00, 4.73, -1.23, 6.44, 8.88, 0.78, 5.33};    
     float dst[BUFFER_SIZE_T];
+    // 将目标缓冲区清零，便于核对本次运算写入的值。
     (void)HMPPS_Zero_32f(dst, BUFFER_SIZE_T);
     HmppResult result = HMPPS_Sub_32f(src1, src2, dst, BUFFER_SIZE_T);
     printf("result = %d\n", result);
@@ -1981,12 +2192,18 @@ void SubExample(void)
     }
     printf("\n");
 }
+
+int main(void)
+{
+    SubExample();
+    return 0;
+}
 ```
 
 运行结果：
 
 ```text
-sub: result = 0.
+result = 0
 dst = 11.51    -6.58    -6.73    -4.98    4.47    -7.70    -3.98    0.24    -2.44    -5.57
 ```
 
@@ -2057,7 +2274,7 @@ dst = 11.51    -6.58    -6.73    -4.98    4.47    -7.70    -3.98    0.24    -2.4
 |dst|指向目的向量的指针。|非空|输出|
 |srcDst|指向原地操作向量的指针。|非空|输入/输出|
 |len|向量长度。|(0,INT_MAX]|输入|
-|scale|缩放因子。|(0, inf)且为2<sup>n</sup>|输入|
+|scale|缩放因子。|(0,INF)且为2<sup>n</sup>|输入|
 
 **返回值**
 
@@ -2075,12 +2292,16 @@ dst = 11.51    -6.58    -6.73    -4.98    4.47    -7.70    -3.98    0.24    -2.4
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 void SubCExample(void)
 {
     float src[BUFFER_SIZE_T] = {10.29, 2.46, 10.88, 3.51, 10.72, 10.46, 2.85, 5.44, 7.68, 11.25};
     float valTest = 8.51;
     float dst[BUFFER_SIZE_T] = {0.00};
+    // 将目标缓冲区清零，便于核对本次运算写入的值。
     (void)HMPPS_Zero_32f(dst, BUFFER_SIZE_T);
     HmppResult result = HMPPS_SubC_32f(src, valTest, dst, BUFFER_SIZE_T);
     printf("result = %d\n", result);
@@ -2093,12 +2314,18 @@ void SubCExample(void)
     }
     printf("\n");
 }
+
+int main(void)
+{
+    SubCExample();
+    return 0;
+}
 ```
 
 运行结果：
 
 ```text
-subC: result = 0.
+result = 0
 dst = 1.78    -6.05    2.37    -5.00    2.21    1.95    -5.66    -3.07    -0.83    2.74
 ```
 
@@ -2120,17 +2347,17 @@ dst = 1.78    -6.05    2.37    -5.00    2.21    1.95    -5.66    -3.07    -0.83 
 
 - **整型数的缩放操作：**
 
-    HmppResult HMPPS\_SubCRev\_16s\_S\(const int16\_t \*src, int16\_t val, int16\_t \*dst, int32\_t len, int32\_t scale\);
+    HmppResult HMPPS\_SubCRev\_16s\_S\(const int16\_t \*src, int16\_t val, int16\_t \*dst, int32\_t len, double scale\);
 
-    HmppResult HMPPS\_SubCRev\_32s\_S\(const int32\_t \*src, int32\_t val, int32\_t \*dst, int32\_t len, int32\_t scale\);
+    HmppResult HMPPS\_SubCRev\_32s\_S\(const int32\_t \*src, int32\_t val, int32\_t \*dst, int32\_t len, double scale\);
 
-    HmppResult HMPPS\_SubCRev\_8u\_S\(const uint8\_t \*src, uint8\_t val, uint8\_t \*dst, int32\_t len, int32\_t scale\);
+    HmppResult HMPPS\_SubCRev\_8u\_S\(const uint8\_t \*src, uint8\_t val, uint8\_t \*dst, int32\_t len, double scale\);
 
-    HmppResult HMPPS\_SubCRev\_16u\_S\(const uint16\_t \*src, uint16\_t val, uint16\_t \*dst, int32\_t len, int32\_t scale\);
+    HmppResult HMPPS\_SubCRev\_16u\_S\(const uint16\_t \*src, uint16\_t val, uint16\_t \*dst, int32\_t len, double scale\);
 
-    HmppResult HMPPS\_SubCRev\_16sc\_S\(const Hmpp16sc \*src, Hmpp16sc val, Hmpp16sc \*dst, int32\_t len, int32\_t scale\);
+    HmppResult HMPPS\_SubCRev\_16sc\_S\(const Hmpp16sc \*src, Hmpp16sc val, Hmpp16sc \*dst, int32\_t len, double scale\);
 
-    HmppResult HMPPS\_SubCRev\_32sc\_S\(const Hmpp32sc \*src, Hmpp32sc val, Hmpp32sc \*dst, int32\_t len, int32\_t scale\);
+    HmppResult HMPPS\_SubCRev\_32sc\_S\(const Hmpp32sc \*src, Hmpp32sc val, Hmpp32sc \*dst, int32\_t len, double scale\);
 
 - **浮点数的原地操作：**
 
@@ -2144,17 +2371,17 @@ dst = 1.78    -6.05    2.37    -5.00    2.21    1.95    -5.66    -3.07    -0.83 
 
 - **整型数的原地缩放操作：**
 
-    HmppResult HMPPS\_SubCRev\_16s\_IS\(int16\_t val, int16\_t \*srcDst, int32\_t len ,int32\_t scale\);
+    HmppResult HMPPS\_SubCRev\_16s\_IS\(int16\_t val, int16\_t \*srcDst, int32\_t len ,double scale\);
 
-    HmppResult HMPPS\_SubCRev\_32s\_IS\(int32\_t val, int32\_t \*srcDst, int32\_t len ,int32\_t scale\);
+    HmppResult HMPPS\_SubCRev\_32s\_IS\(int32\_t val, int32\_t \*srcDst, int32\_t len ,double scale\);
 
-    HmppResult HMPPS\_SubCRev\_8u\_IS\(uint8\_t val, uint8\_t \*srcDst, int32\_t len, int32\_t scale\);
+    HmppResult HMPPS\_SubCRev\_8u\_IS\(uint8\_t val, uint8\_t \*srcDst, int32\_t len, double scale\);
 
-    HmppResult HMPPS\_SubCRev\_16u\_IS\(uint16\_t val, uint16\_t \*srcDst, int32\_t len, int32\_t scale\);
+    HmppResult HMPPS\_SubCRev\_16u\_IS\(uint16\_t val, uint16\_t \*srcDst, int32\_t len, double scale\);
 
-    HmppResult HMPPS\_SubCRev\_16sc\_IS\(Hmpp16sc val, Hmpp16sc \*srcDst, int32\_t len, int32\_t scale\);
+    HmppResult HMPPS\_SubCRev\_16sc\_IS\(Hmpp16sc val, Hmpp16sc \*srcDst, int32\_t len, double scale\);
 
-    HmppResult HMPPS\_SubCRev\_32sc\_IS\(Hmpp32sc val, Hmpp32sc \*srcDst, int32\_t len, int32\_t scale\);
+    HmppResult HMPPS\_SubCRev\_32sc\_IS\(Hmpp32sc val, Hmpp32sc \*srcDst, int32\_t len, double scale\);
 
 **参数**
 
@@ -2165,7 +2392,7 @@ dst = 1.78    -6.05    2.37    -5.00    2.21    1.95    -5.66    -3.07    -0.83 
 |dst|指向目的向量的指针。|非空|输出|
 |srcDst|指向原地操作向量的指针。|非空|输入/输出|
 |len|向量长度。|(0,INT_MAX]|输入|
-|scale|缩放因子。|[INT_MIN, INT_MAX]|输入|
+|scale|缩放因子。|(0,INF)且输入为2<sup>n</sup>|输入|
 
 **返回值**
 
@@ -2182,13 +2409,17 @@ dst = 1.78    -6.05    2.37    -5.00    2.21    1.95    -5.66    -3.07    -0.83 
 **示例**
 
 ```c
-#define  BUFFER_SIZE 10
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
+#define BUFFER_SIZE_T 10
 
 void SubCRevExample(void)
 {
     float src[BUFFER_SIZE_T] = {1.46,  9.40, 10.73, 5.90, 5.74, -0.96, 8.55, -1.39, 1.71, 2.32}; 
     float valTest = 8.51;
     float dst[BUFFER_SIZE_T] = {0.00};
+    // 将目标缓冲区清零，便于核对本次运算写入的值。
     (void)HMPPS_Zero_32f(dst, BUFFER_SIZE_T);
 
     HmppResult result =  HMPPS_SubCRev_32f(src, valTest, dst, BUFFER_SIZE_T);
@@ -2203,12 +2434,18 @@ void SubCRevExample(void)
     }
     printf("\n");
 }
+
+int main(void)
+{
+    SubCRevExample();
+    return 0;
+}
 ```
 
 运行结果：
 
 ```text
-subCRev: result = 0.
+result = 0
 dst = 7.05    -0.89    -2.22    2.61    2.77    9.47    -0.04    9.90    6.80    6.19
 ```
 
@@ -2222,19 +2459,19 @@ dst = 7.05    -0.89    -2.22    2.61    2.77    9.47    -0.04    9.90    6.80   
 
 - 有实数序列src，且relOp = HMPP\_CMP\_LT，则
 
-    ![](../../figures/zh-cn_formulaimage_0000002518441848.png)
+    ![将小于 level 的元素提升到 level，其余不变](../../figures/zh-cn_formulaimage_0000002518441848.png)
 
 - 有实数序列src，且relOp = HMPP\_CMP\_GT，则
 
-    ![](../../figures/zh-cn_formulaimage_0000002518441844.png)
+    ![将大于 level 的元素限制为 level，其余不变](../../figures/zh-cn_formulaimage_0000002518441844.png)
 
 - 有复数序列src，且relOp = HMPP\_CMP\_LT，则
 
-    ![](../../figures/zh-cn_formulaimage_0000002518441840.png)
+    ![模小于 level 时按 level 与原模之比缩放该元素，其余不变](../../figures/zh-cn_formulaimage_0000002518441840.png)
 
 - 有复数序列src，且relOp = HMPP\_CMP\_GT，则
 
-    ![](../../figures/zh-cn_formulaimage_0000002518441836.png)
+    ![模大于 level 时按 level 与原模之比缩放该元素，其余不变](../../figures/zh-cn_formulaimage_0000002518441836.png)
 
 函数接口声明如下：
 
@@ -2289,6 +2526,9 @@ dst = 7.05    -0.89    -2.22    2.61    2.77    9.47    -0.04    9.90    6.80   
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 void ThresholdExample(void) {
   float src[BUFFER_SIZE_T] = {-1.64, -1.63, -1.09, 0.71, 3.20,
@@ -2318,6 +2558,12 @@ void ThresholdExample(void) {
   }
   printf("\n");
 }
+
+int main(void)
+{
+    ThresholdExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -2331,27 +2577,27 @@ dst2 = -1.64 -1.63 -1.09 0.71 3.14 -0.43 -0.41 3.14 3.14 3.14
 
 ## ThresholdNorm
 
-指定常数作为阈值，给向量中的元素做设阈操作。与threshold接口不同的是，不包含relOp参数，比较模式由接口函数名直接指定。包含两类比较模式：
+指定常数作为阈值，给向量中的元素做设阈操作。与Threshold接口不同的是，不包含relOp参数，比较模式由接口函数名直接指定。包含两类比较模式：
 
 - HMPPS\_Threshold\_LT
 
     小于操作，即level是源向量的下边界。计算公式为：
 
-    ![](../../figures/zh-cn_formulaimage_0000002518441624.png)
+    ![将小于 level 的元素提升到 level，其余不变](../../figures/zh-cn_formulaimage_0000002518441624.png)
 
     若src\[n\]为复数序列，则
 
-    ![](../../figures/zh-cn_formulaimage_0000002550041487.png)
+    ![模小于 level 时按 level 与原模之比缩放该元素，其余不变](../../figures/zh-cn_formulaimage_0000002550041487.png)
 
 - HMPPS\_Threshold\_GT
 
     大于操作，即level是源向量的上边界。计算公式为：
 
-    ![](../../figures/zh-cn_formulaimage_0000002518441636.png)
+    ![将大于 level 的元素限制为 level，其余不变](../../figures/zh-cn_formulaimage_0000002518441636.png)
 
     若src\[n\]为复数序列，则
 
-    ![](../../figures/zh-cn_formulaimage_0000002518441632.png)
+    ![模大于 level 时按 level 与原模之比缩放该元素，其余不变](../../figures/zh-cn_formulaimage_0000002518441632.png)
 
 函数接口声明如下：
 
@@ -2429,6 +2675,9 @@ dst2 = -1.64 -1.63 -1.09 0.71 3.14 -0.43 -0.41 3.14 3.14 3.14
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 20
 
 void ThresholdNormExample(void)
@@ -2458,6 +2707,12 @@ void ThresholdNormExample(void)
     }
     printf("\n");
 }
+
+int main(void)
+{
+    ThresholdNormExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -2477,13 +2732,13 @@ dst2 = 3.14 3.14 3.14 3.14 3.14 3.14 3.14 2.79 3.14 0.71 -0.15 3.14 3.14 3.14 3.
 
     小于操作，即level是向量的下边界。
 
-    ![](../../figures/zh-cn_formulaimage_0000002518441716.png)
+    ![绝对值小于 level 时，非负数取 level，负数取 −level](../../figures/zh-cn_formulaimage_0000002518441716.png)
 
 - HMPPS\_Threshold\_GTAbs
 
     大于操作，即level是向量的上边界。
 
-    ![](../../figures/zh-cn_formulaimage_0000002518281816.png)
+    ![绝对值大于 level 时，非负数取 level，负数取 −level](../../figures/zh-cn_formulaimage_0000002518281816.png)
 
 函数接口声明如下：
 
@@ -2553,6 +2808,9 @@ dst2 = 3.14 3.14 3.14 3.14 3.14 3.14 3.14 2.79 3.14 0.71 -0.15 3.14 3.14 3.14 3.
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define  BUFFER_SIZE_T 20
 
 void ThresholdAbsExample(void)
@@ -2569,6 +2827,7 @@ void ThresholdAbsExample(void)
     for (i = 0; i < BUFFER_SIZE_T; i++) {
         printf(" %.2f   ", dst[i]);
     }
+    // 将目标缓冲区清零，便于核对本次运算写入的值。
     HMPPS_Zero_32f(dst, BUFFER_SIZE_T);
     result = HMPPS_Threshold_GTAbs_32f(src, dst, BUFFER_SIZE_T, 3.14);
     if (result != HMPP_STS_NO_ERR) {
@@ -2578,6 +2837,12 @@ void ThresholdAbsExample(void)
     for (i = 0; i < BUFFER_SIZE_T; i++) {
         printf(" %.2f   ", dst[i]);
     }
+}
+
+int main(void)
+{
+    ThresholdAbsExample();
+    return 0;
 }
 ```
 
@@ -2592,7 +2857,7 @@ dst2 = 1.46    3.14    3.14    3.14    3.14    -0.96    3.14    -1.39    1.71   
 
 ## ThresholdVal
 
-指定常数作为阈值，给向量中的元素做设阈操作。与threshold接口不同的是，不在阈值范围内的向量元素将被设置成指定值value。
+指定常数作为阈值，给向量中的元素做设阈操作。与Threshold接口不同的是，不在阈值范围内的向量元素将被设置成指定值value。
 
 比较操作分为三类，由接口函数名指定，包括：
 
@@ -2600,27 +2865,27 @@ dst2 = 1.46    3.14    3.14    3.14    3.14    -0.96    3.14    -1.39    1.71   
 
     小于操作。计算公式为：
 
-    ![](../../figures/zh-cn_formulaimage_0000002550041727.png)
+    ![小于 level 时输出 value，否则保留输入元素](../../figures/zh-cn_formulaimage_0000002550041727.png)
 
     如果源向量src是复数序列，此时参数level必须是实数，计算公式为：
 
-    ![](../../figures/zh-cn_formulaimage_0000002518441870.png)
+    ![模小于 level 时输出 value，否则保留输入元素](../../figures/zh-cn_formulaimage_0000002518441870.png)
 
 - HMPPS\_Threshold\_GTVal
 
     大于操作。计算公式为：
 
-    ![](../../figures/zh-cn_formulaimage_0000002518441874.png)
+    ![大于 level 时输出 value，否则保留输入元素](../../figures/zh-cn_formulaimage_0000002518441874.png)
 
     如果源向量src是复数序列，此时参数level必须是实数，计算公式为：
 
-    ![](../../figures/zh-cn_formulaimage_0000002549921729.png)
+    ![模大于 level 时输出 value，否则保留输入元素](../../figures/zh-cn_formulaimage_0000002549921729.png)
 
 - HMPPS\_Threshold\_LTValGTVal
 
     该模式要求源向量的元素同时满足大于下边界和小于上边界的条件。参数levelLT是下边界，levelGT是上边界。小于levelLT的元素会被设为valueLT，大于levelGT的元素会被设为valueGT。要求levelLT必须小于或等于levelGT。计算公式如下：
 
-    ![](../../figures/zh-cn_formulaimage_0000002549921733.png)
+    ![低于 levelLT 或高于 levelGT 时分别取 valueLT 或 valueGT，其余不变](../../figures/zh-cn_formulaimage_0000002549921733.png)
 
 函数接口声明如下：
 
@@ -2719,6 +2984,9 @@ dst2 = 1.46    3.14    3.14    3.14    3.14    -0.96    3.14    -1.39    1.71   
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define  BUFFER_SIZE_T 20
 
 void ThresholdValExample(void)
@@ -2736,6 +3004,7 @@ void ThresholdValExample(void)
     for (i = 0; i < BUFFER_SIZE_T; i++) {
         printf(" %.2f   ", dst[i]);
     }
+    // 将目标缓冲区清零，便于核对本次运算写入的值。
     HMPPS_Zero_32f(dst, BUFFER_SIZE_T);
     result = HMPPS_Threshold_GTVal_32f(src, dst, BUFFER_SIZE_T, 8.51, 2.71);
     if (result != HMPP_STS_NO_ERR) {
@@ -2745,6 +3014,7 @@ void ThresholdValExample(void)
     for (i = 0; i < BUFFER_SIZE_T; i++) {
         printf(" %.2f   ", dst[i]);
     }
+    // 将目标缓冲区清零，便于核对本次运算写入的值。
     HMPPS_Zero_32f(dst, BUFFER_SIZE_T);
     result = HMPPS_Threshold_LTValGTVal_32f(src, dst, BUFFER_SIZE_T, 3.14, 2.71, 8.51, -2.71);
     if (result != HMPP_STS_NO_ERR) {
@@ -2754,6 +3024,12 @@ void ThresholdValExample(void)
     for (i = 0; i < BUFFER_SIZE_T; i++) {
         printf(" %.2f   ", dst[i]);
     }
+}
+
+int main(void)
+{
+    ThresholdValExample();
+    return 0;
 }
 ```
 
@@ -2824,6 +3100,9 @@ dst3 = 2.71    2.71    6.15    3.34    2.71    4.53    -2.71    4.23    2.71    
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define  BUFFER_SIZE_T 20
 
 void ThresholdAbsValExample(void)
@@ -2842,6 +3121,12 @@ void ThresholdAbsValExample(void)
         printf(" %.2f   ", dst[i]);
     }
 }
+
+int main(void)
+{
+    ThresholdAbsValExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -2857,11 +3142,11 @@ dst = 11.44    8.51    10.23    8.78    8.51    8.51    8.51    3.39    7.37    
 
 level表示元素的模，应该为一个正实数。计算公式为：
 
-![](../../figures/zh-cn_formulaimage_0000002550041551.png)
+![输入为零时取 1/level，非零且模低于阈值时限制模后取倒数，否则直接取倒数](../../figures/zh-cn_formulaimage_0000002550041551.png)
 
 如果向量元素中包含0并且level也为零处理方式为：
 
-![](../../figures/zh-cn_formulaimage_0000002518281796.png)
+![零输入对应无穷大，非零输入对应其倒数](../../figures/zh-cn_formulaimage_0000002518281796.png)
 
 函数接口声明如下：
 
@@ -2908,6 +3193,9 @@ level表示元素的模，应该为一个正实数。计算公式为：
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define  BUFFER_SIZE_T 20
 
 void ThresholdInvExample(void)
@@ -2924,6 +3212,12 @@ void ThresholdInvExample(void)
     for(;i < BUFFER_SIZE_T;i++){
         printf(" %.2f   ", dst[i]);
     }
+}
+
+int main(void)
+{
+    ThresholdInvExample();
+    return 0;
 }
 ```
 
@@ -2963,6 +3257,7 @@ dst = 0.13    0.31    0.10    0.30    0.19    0.25    0.18    0.14    0.32    0.
 |src1|指向第一个源向量的指针。|非空|输入|
 |src2|指向第二个源向量的指针。|非空|输入|
 |dst|指向目的向量的指针。|非空|输出|
+|src|原地操作中只读的源向量，与 srcDst 的对应元素参与运算。|非空|输入|
 |srcDst|指向原地操作向量的指针。|非空|输入/输出|
 |len|向量长度。|(0,INT_MAX]|输入|
 
@@ -2981,6 +3276,9 @@ dst = 0.13    0.31    0.10    0.30    0.19    0.25    0.18    0.14    0.32    0.
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 9
 
 void XorExample()
@@ -2999,6 +3297,12 @@ void XorExample()
     for (i = 0; i < BUFFER_SIZE_T; i++) {
         printf("%d ", dst[i]);
     }
+}
+
+int main(void)
+{
+    XorExample();
+    return 0;
 }
 ```
 
@@ -3056,6 +3360,9 @@ dst = 76 174 169 242 169 242 169 242 169
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 9
 
 void XorCExample()
@@ -3065,7 +3372,7 @@ void XorCExample()
     uint16_t val = 20328;
     int32_t i;
     
-    HmppResult result = HMPPS_OrC_16u(src, val, dst, BUFFER_SIZE_T);
+    HmppResult result = HMPPS_XorC_16u(src, val, dst, BUFFER_SIZE_T);
     printf("result = %d \ndst =", result);
     if (result != HMPP_STS_NO_ERR) {
         return;
@@ -3075,11 +3382,25 @@ void XorCExample()
         printf("%d ", dst[i]);
     }
 }
+
+int main(void)
+{
+    XorCExample();
+    return 0;
+}
 ```
 
 运行结果：
 
 ```text
 result = 0
-dst = 57324 61304 61439 53229 24552 28537 28537 65534 57324
+dst =53740 44088 41367 36269 5256 9561 11569 45206 53740
 ```
+
+输出说明：目标向量的每个元素满足 `dst[i] = src[i] ^ val`。对应位相异时该位为 1，相同时为 0。
+
+## 修订记录
+
+| 文档版本 | 发布日期 | 修改说明 |
+| --- | --- | --- |
+| 01 | 2026-12-30 | 第一次正式发布。 |

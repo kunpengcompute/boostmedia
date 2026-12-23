@@ -1,10 +1,12 @@
 # 聚合与哈希
 
+本页介绍如何对向量计算哈希值、组合哈希结果，以及求最大值、最小值、均值和总和。聚合时需区分有效元素和空值标记。
+
 [返回模块目录](index.md) | [返回HMPP API参考](../../api_reference.md)
 
 ## 函数说明
 
-该模块包含聚合类和哈希类的函数。涉及到的数据类型包含HMPP基本的数据类型，以及两种新定义的数据类型：
+需要将一组有效值汇总为最大值、最小值、和或均值时，使用聚合函数。需要根据输入产生哈希值或合并多个字段的哈希结果时，使用 Hash 或 CombineHash。除基本数据类型外，这些函数还会用到以下两种类型。
 
 - varchar
 
@@ -14,7 +16,7 @@
 
     即字符类型，varchar\*表示字符串。
 
-    也可用varchar\*表示字符串数组，这种字符串数组数据类型是紧凑型存储的数据类型，使用时会配套使用offset\*向量表示每个子字符串的起始地址。例如：varchar\*指向"wearegoodfriend"字符串，offset\[4\]=\{0, 2, 5, 9\};，因此实际想要表示的字符串数组是\{"we", "are", "good", "friend"\}。
+    多个字符串可连续存储在同一个 varchar 数组中。处理 len 个字符串时，offset 至少包含 len + 1 个字节偏移量。第 i 个字符串从 offset[i] 开始，到 offset[i + 1] 之前结束。例如，`wearegoodfriend` 对应 `we`、`are`、`good`、`friend` 四个字符串，传入 `len = 4` 和 `offset[5] = {0, 2, 5, 9, 15}`。最后一个偏移量 15 标记数据的结束位置。
 
 - HmppDecimal128
 
@@ -29,6 +31,8 @@
 
 ## CombineHash
 
+把两个等长向量中相同位置的哈希值依次合并。输出向量与输入等长，可用于按多个字段组合哈希结果。
+
 函数接口声明如下：
 
 HmppResult HMPPS\_CombineHash\(const int64\_t \*src1, const int64\_t \*src2, int32\_t len, int64\_t \*dst\);
@@ -37,8 +41,8 @@ HmppResult HMPPS\_CombineHash\(const int64\_t \*src1, const int64\_t \*src2, int
 
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
-|src1|指向源向量的指针。|非空|输入|
-|src2|指向源向量的指针。|非空|输入|
+|src1|指向第一个待合并的哈希向量。|非空，至少含 len 个 int64_t 元素|输入|
+|src2|指向第二个待合并的哈希向量。|非空，至少含 len 个 int64_t 元素|输入|
 |len|向量长度。|(0,INT_MAX]|输入|
 |dst|指向结果的指针。|非空|输出|
 
@@ -57,11 +61,15 @@ HmppResult HMPPS\_CombineHash\(const int64\_t \*src1, const int64\_t \*src2, int
 **示例**
 
 ```c
+// 逐项合并两个等长哈希向量，输出 64 位结果。
+#include <stdint.h>
 #include <stdio.h>
 #include "hmpp.h"
+#include <inttypes.h>
 #define BUFFER_SIZE_T 10
 
-int main() {
+int main(void)
+{
     int64_t src1[BUFFER_SIZE_T] = {3, 6, 2, 8, 3, 15, 56, 31, 1, 23};
     int64_t dst[BUFFER_SIZE_T] = {0};
     int64_t src2[BUFFER_SIZE_T] = {33, 612, 224, 80, 3234, 150, 562, 311, 11, 232};
@@ -71,7 +79,7 @@ int main() {
         return 0;
     }
     for (int i = 0; i < BUFFER_SIZE_T; i++) {
- printf("%d, ", dst[i]);
+        printf("%" PRId64 ", ", dst[i]);
     }
     printf("\n");
 }
@@ -85,6 +93,8 @@ result = 0
 ```
 
 ## Hash
+
+逐元素计算输入数据的哈希值。按输入类型选择接口，并用 nullAddr 指示哪些位置为空值。
 
 函数接口声明如下：
 
@@ -109,7 +119,7 @@ HmppResult HMPPS\_Hash\_varchar\(const varchar \*src, const int32\_t \*offset, i
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
 |src|指向源向量的指针。|非空|输入|
-|offset|指向子字符串偏移地址的指针。|非空|输入|
+|offset|仅 varchar 接口使用。相邻偏移量之差为对应字符串的字节数。|非空，至少含 len + 1 个非负、非递减的偏移量，末项不得超过数据区的字节数|输入|
 |len|向量长度。|(0,INT_MAX]|输入|
 |nullAddr|指向空地址的指针。若nullAddr为空指针，表示src向量中所有元素都参与计算。否则，当nullAddr[i]=0时，src[i]参与计算（i表示索引）。|无要求，可以为空|输入|
 |dst|指向结果的指针。|非空|输出|
@@ -129,21 +139,25 @@ HmppResult HMPPS\_Hash\_varchar\(const varchar \*src, const int32\_t \*offset, i
 **示例**
 
 ```c
+// 用 nullAddr 标记空值位置，对输入逐项计算哈希值。
+#include <stdint.h>
 #include <stdio.h>
 #include "hmpp.h"
+#include <inttypes.h>
 #define BUFFER_SIZE_T 10
 
-int main() {
+int main(void)
+{
     int64_t src[BUFFER_SIZE_T] = {3, 6, 2, 8, 3, 15, 56, 31, 1, 23};
     int64_t dst[BUFFER_SIZE_T] = {0};
- int8_t nullAddr[BUFFER_SIZE_T] = {0, 0, 1, 1, 0, 1, 0, 0, 0, 0};
+    int8_t nullAddr[BUFFER_SIZE_T] = {0, 0, 1, 1, 0, 1, 0, 0, 0, 0};
     HmppResult result = HMPPS_Hash_64s(src, BUFFER_SIZE_T, nullAddr, dst);
     printf("result = %d\n", result);
     if (result != HMPP_STS_NO_ERR) {
         return 0;
     }
     for (int i = 0; i < BUFFER_SIZE_T; i++) {
- printf("%d, ", dst[i]);
+        printf("%" PRId64 ", ", dst[i]);
     }
     printf("\n");
 }
@@ -153,10 +167,14 @@ int main() {
 
 ```text
 result = 0
-806985981, -434172799, 0, 0, 806985981, 0, 2071699152, -304648091, -479945518, -1157406791,
+-7676864684827762435, -3953014584580830079, 0, 0, -7676864684827762435, 0, -7659764009281020208, 6939997384241279077, 9155312661752487122, -9168298832016744519,
 ```
 
+输出说明：按输入顺序打印 64 位哈希值。示例将目标数组初始化为 0，并用 nullAddr 标记空值位置。
+
 ## Max
+
+在非空元素中查找最大值。字符串接口还需提供每个子字符串的偏移量。
 
 函数接口声明如下：
 
@@ -181,12 +199,12 @@ HmppResult HMPPS\_AggMax\_decimal128\(const HmppDecimal128 \*src, int32\_t len, 
 |src|指向源向量的指针。|非空|输入|
 |len|向量长度。|(0,INT_MAX]|输入|
 |nullAddr|指向空地址的指针。若nullAddr为空指针，表示src向量中所有元素都参与计算。否则，当nullAddr[i]=0时，src[i]参与计算（i表示索引）。|无要求，可以为空|输入|
-|offset|指向子字符串偏移地址的指针。|非空|输入|
+|offset|仅 varchar 接口使用。相邻偏移量之差为对应字符串的字节数。|非空，至少含 len + 1 个非负、非递减的偏移量，末项不得超过数据区的字节数|输入|
 |max|指向结果的指针。|非空|输出|
-|maxlen|指向结果字符串长度的指针。|非空|输出|
+|maxLen|指向结果字符串长度的指针。|非空|输出|
 
 >![](../../public_sys-resources/icon-note.gif) **说明：** 
->使用HMPPS\_AggMax\_varchar函数时，用户需要给max分配足够大的内存，否则可能导致段错误。建议分配与src同样大的内存大小。
+>使用HMPPS\_AggMax\_varchar函数时，用户需要给max分配足够大的内存，否则可能导致段错误。建议给max分配与src指向的缓冲区同样大小的内存。
 
 **返回值**
 
@@ -197,17 +215,21 @@ HmppResult HMPPS\_AggMax\_decimal128\(const HmppDecimal128 \*src, int32\_t len, 
 
 |错误码|描述|
 |--|--|
-|HMPP_STS_NULL_PTR_ERR|src、max、maxlen、offset这几个入参中存在空指针。|
+|HMPP_STS_NULL_PTR_ERR|src、max、maxLen、offset这几个入参中存在空指针。|
 |HMPP_STS_SIZE_ERR|len小于或等于0。|
 
 **示例**
 
 ```c
+// 跳过 nullAddr 标记的空值，输出其余元素的最大值。
+#include <stdint.h>
 #include <stdio.h>
 #include "hmpp.h"
+#include <inttypes.h>
 #define BUFFER_SIZE_T 10
 
-int main() {
+int main(void)
+{
     int64_t src[BUFFER_SIZE_T] = {3, 6, 2, 8, 3, 15, 56, 31, 1, 23};
     int8_t nullAddr[BUFFER_SIZE_T] = {0, 1, 0, 0, 0, 0, 1, 0, 0, 0};
     int64_t max;
@@ -216,7 +238,9 @@ int main() {
     if (result != HMPP_STS_NO_ERR) {
         return 0;
     }
-    printf("max = %ld\n", max);
+    printf("max = %" PRId64 "\n", max);
+    return 0;
+}
 
 ```
 
@@ -227,6 +251,8 @@ result = 0  max = 31
 ```
 
 ## Mean
+
+对有效元素求和并计数。有效元素个数大于零且未溢出时，可用总和除以计数得到均值。
 
 函数接口声明如下：
 
@@ -249,7 +275,7 @@ HmppResult HMPPS\_AggMean\_decimal128\(const HmppDecimal128 \*src, int32\_t len,
 |src|指向源向量的指针。|非空|输入|
 |len|向量长度。|(0,INT_MAX]|输入|
 |nullAddr|指向空地址的指针。若nullAddr为空指针，表示src向量中所有元素都参与计算。否则，当nullAddr[i]=0时，src[i]参与计算（i表示索引）。|无要求，可以为空|输入|
-|overflow|指向溢出标志位的指针。|非空|输出|
+|overflow|接收溢出标志。true 表示发生溢出，false 表示未溢出。|非空|输出|
 |sum|指向求和结果的指针。|非空|输出|
 |count|指向个数结果的指针。统计有效计算元素个数，最终的平均值为sum/count。|非空|输出|
 
@@ -262,15 +288,17 @@ HmppResult HMPPS\_AggMean\_decimal128\(const HmppDecimal128 \*src, int32\_t len,
 
 |错误码|描述|
 |--|--|
-|HMPP_STS_NULL_PTR_ERR|src、nullAddr、sum、count、overflow这几个入参中存在空指针。|
+|HMPP_STS_NULL_PTR_ERR|src、sum、count、overflow这几个入参中存在空指针。|
 |HMPP_STS_SIZE_ERR|len小于或等于0。|
 
 **示例**
 
 ```c
-#include <stdio.h>
+// 排除空值，输出累加和、有效元素数和溢出标志。
 #include <stdint.h>
+#include <stdio.h>
 #include "hmpp.h"
+#include <inttypes.h>
 #define BUFFER_SIZE_T 10
 
 int main()
@@ -285,7 +313,7 @@ int main()
     if (result != HMPP_STS_NO_ERR) {
         return 0;
     }
-    printf("sum = %lf, count = %d, overflow = %d\n", sum, count, overflow);
+    printf("sum = %lf, count = %" PRId64 ", overflow = %d\n", sum, count, overflow);
 }
 
 ```
@@ -297,6 +325,8 @@ result = 0  sum = 42.000000, count = 7, overflow = 0
 ```
 
 ## Min
+
+在非空元素中查找最小值。字符串接口还需提供每个子字符串的偏移量。
 
 函数接口声明如下：
 
@@ -321,12 +351,12 @@ HmppResult HMPPS\_AggMin\_decimal128\(const HmppDecimal128 \*src, int32\_t len, 
 |src|指向源向量的指针。|非空|输入|
 |len|向量长度。|(0,INT_MAX]|输入|
 |nullAddr|指向空地址的指针。若nullAddr为空指针，表示src向量中所有元素都参与计算。否则，当nullAddr[i]=0时，src[i]参与计算（i表示索引）。|无要求，可以为空|输入|
-|offset|指向子字符串偏移地址的指针。|非空|输入|
+|offset|仅 varchar 接口使用。相邻偏移量之差为对应字符串的字节数。|非空，至少含 len + 1 个非负、非递减的偏移量，末项不得超过数据区的字节数|输入|
 |min|指向结果的指针。|非空|输出|
-|minlen|指向结果字符串长度的指针。|非空|输出|
+|minLen|指向结果字符串长度的指针。|非空|输出|
 
 >![](../../public_sys-resources/icon-note.gif) **说明：** 
->使用HMPPS\_AggMin\_varchar函数时，用户需要给min分配足够大的内存，否则可能导致段错误。建议分配与src同样大的内存大小。
+>使用HMPPS\_AggMin\_varchar函数时，用户需要给min分配足够大的内存，否则可能导致段错误。建议给min分配与src指向的缓冲区同样大小的内存。
 
 **返回值**
 
@@ -337,17 +367,21 @@ HmppResult HMPPS\_AggMin\_decimal128\(const HmppDecimal128 \*src, int32\_t len, 
 
 |错误码|描述|
 |--|--|
-|HMPP_STS_NULL_PTR_ERR|src、min、minlen、offset这几个入参中存在空指针。|
+|HMPP_STS_NULL_PTR_ERR|src、min、minLen、offset这几个入参中存在空指针。|
 |HMPP_STS_SIZE_ERR|len小于或等于0。|
 
 **示例**
 
 ```c
+// 跳过 nullAddr 标记的空值，输出其余元素的最小值。
+#include <stdint.h>
 #include <stdio.h>
 #include "hmpp.h"
+#include <inttypes.h>
 #define BUFFER_SIZE_T 10
 
-int main() {
+int main(void)
+{
     int64_t src[BUFFER_SIZE_T] = {3, 6, 2, 8, 3, 15, 56, 31, 1, 23};
     int8_t nullAddr[BUFFER_SIZE_T] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 23};
     int64_t min;
@@ -356,7 +390,7 @@ int main() {
     if (result != HMPP_STS_NO_ERR) {
         return 0;
     }
-    printf("min = %ld\n", min);
+    printf("min = %" PRId64 "\n", min);
 }
 ```
 
@@ -367,6 +401,8 @@ result = 0  min = 2
 ```
 
 ## Sum
+
+累加非空元素并返回总和。读取结果前请检查状态码和溢出标志。
 
 函数接口声明如下：
 
@@ -389,7 +425,7 @@ HmppResult HMPPS\_AggSum\_decimal128\(const HmppDecimal128 \*src, int32\_t len, 
 |src|指向源向量的指针。|非空|输入|
 |len|向量长度。|(0,INT_MAX]|输入|
 |nullAddr|指向空地址的指针。若nullAddr为空指针，表示src向量中所有元素都参与计算。否则，当nullAddr[i]=0时，src[i]参与计算（i表示索引）。|无要求，可以为空|输入|
-|overflow|指向溢出标志位的指针。|非空|输出|
+|overflow|接收溢出标志。true 表示发生溢出，false 表示未溢出。|非空|输出|
 |sum|指向求和结果的指针。|非空|输出|
 
 **返回值**
@@ -407,8 +443,11 @@ HmppResult HMPPS\_AggSum\_decimal128\(const HmppDecimal128 \*src, int32\_t len, 
 **示例**
 
 ```c
+// 对非空元素求和，同时读取溢出标志。
+#include <stdint.h>
 #include <stdio.h>
 #include "hmpp.h"
+#include <inttypes.h>
 #define BUFFER_SIZE_T 10
 
 int main()
@@ -422,7 +461,7 @@ int main()
     if (result != HMPP_STS_NO_ERR) {
         return 0;
     }
-    printf("sum = %ld, overflow = %d\n", sum, overflow);
+    printf("sum = %" PRId64 ", overflow = %d\n", sum, overflow);
 }
 ```
 
@@ -431,3 +470,9 @@ int main()
 ```text
 result = 0  sum = 42, overflow = 0
 ```
+
+## 修订记录
+
+| 文档版本 | 发布日期 | 修改说明 |
+| --- | --- | --- |
+| 01 | 2026-12-30 | 第一次正式发布。 |

@@ -1,12 +1,14 @@
 # HMPP基础函数API参考
 
+本页介绍如何分配和释放对齐内存、查询错误信息、设置线程数，以及读取处理器、缓存和库版本信息。示例中的硬件信息取决于运行环境。
+
 [返回HMPP API参考](../api_reference.md)
 
 ## 基础函数
 
 ### 函数说明
 
-该模块实现了63个基础函数，包含字节对齐、内存分配、内存释放、获取状态码描述、多线程设置及线程信息获取、获取CPU的缓存、时钟频率和CPU时间戳，以及HMPP版本信息、指令信息获取及设置和FlushToZero模式开闭等函数。
+基础库提供对齐内存管理、状态码查询、线程设置、CPU 信息查询、计时、版本查询和指令集管理等功能。
 
 >![](../public_sys-resources/icon-note.gif) **说明：** 
 >以下所提供的所有接口示例代码引用的HMPP头文件都为hmpp.h。
@@ -35,12 +37,17 @@ void\* HMPP\_AlignPtr\(void \*ptr, int32\_t align\);
 
 **注意**
 
-- 此函数的入参正确性需要用户自己保证，不会有错误状态码，调用函数时，注意判断返回值，否则有可能操作结果和预期不一致。
+- 此函数的入参正确性需由用户自行保证，函数不返回错误状态码。调用时请判断返回值，否则操作结果可能与预期不一致。
 - 接口不作越界保护，上层调用代码需确保内存不越界。
 
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include "hmpp.h"
+#include "hmpp_core.h"
 #define BUFFER_SIZE 100
 #define ALIGN_BYTE 64
 void AlignPtr_Example() {
@@ -52,7 +59,14 @@ void AlignPtr_Example() {
         } else {
             printf("not byte align\n");
         }
+        free(ptr);
     }
+}
+
+int main(void)
+{
+    AlignPtr_Example();
+    return 0;
 }
 ```
 
@@ -76,7 +90,7 @@ void AlignPtr_Example() {
 
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
-|len|字节长度（HMPP_Malloc函数）。数组长度（HMPPS_Malloc_xxx函数）。|大于0|输入|
+|len|HMPP_Malloc 按字节计数，[HMPPS_Malloc 系列](signal/data.md#malloc和free)按元素计数。|大于 0|输入|
 |ptr|要释放内存的地址（Free函数）。|非空|输入|
 
 **返回值**
@@ -93,6 +107,10 @@ Free函数入参一定是Malloc函数返回值。
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
+#include "hmpp_core.h"
 #define BUFFER_SIZE 100
 void Malloc_Free_Example() {
     void *ptr = HMPP_Malloc(BUFFER_SIZE);
@@ -102,6 +120,12 @@ void Malloc_Free_Example() {
     suc = suc & (ptrs != NULL);
     HMPPS_Free(ptrs);
     printf("%d", suc);
+}
+
+int main(void)
+{
+    Malloc_Free_Example();
+    return 0;
 }
 ```
 
@@ -121,7 +145,7 @@ const char\* HMPP\_GetStatusString\(HmppResult result\);
 
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
-|result|状态码。|HMPPResult中出现的枚举类型。|输入|
+|result|需要查询的状态码。|参见[函数返回值](common.md#函数返回值)，完整枚举见 `hmpp_type.h` 中的 HmppResult。|输入|
 
 **返回值**
 
@@ -139,12 +163,22 @@ const char\* HMPP\_GetStatusString\(HmppResult result\);
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
+#include "hmpp_core.h"
 void  HMPP_GetStatusString_Example()
 {
     printf("%s\n", HMPP_GetStatusString(HMPP_STS_NO_ERR));
     printf("%s\n", HMPP_GetStatusString(HMPP_STS_NULL_PTR_ERR));
     printf("%s\n", HMPP_GetStatusString(HMPP_STS_SIZE_ERR));
     printf("%s\n", HMPP_GetStatusString(HMPP_STS_NOT_SUPPORT));
+}
+
+int main(void)
+{
+    HMPP_GetStatusString_Example();
+    return 0;
 }
 ```
 
@@ -158,6 +192,8 @@ This system does not support this function
 ```
 
 ### Thread
+
+多线程支持取决于构建选项。未启用 OpenMP 的版本无法通过设置线程数开启并行执行，可先调用 `HMPP_GetThreadType` 查询当前线程模式。
 
 - **设置多线程数上限：**
 
@@ -179,10 +215,10 @@ This system does not support this function
 
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
-|numberThreads|要限定的线程数上限（SetNumberThreads）。|大于0|输入|
+|numberThreads|要限定的线程数上限（SetNumberThreads）。|大于0且不超过512|输入|
 |numberThreads|目标地址，指向内存存放当前线程数（GetNumberThreads）。|非空|输出|
 |threadIdx|目标地址，指向内存存放当前线程的ID。|非空|输出|
-|threadType|目标地址，指向内存存放当前线程模式。|非空|输出|
+|threadType|接收当前线程模式。OMP 表示 OpenMP 模式，NO_THREAD 表示未启用多线程。|非空|输出|
 
 **返回值**
 
@@ -199,6 +235,10 @@ This system does not support this function
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
+#include "hmpp_core.h"
 #define NUMBER_THREAD_LIM 4
 void  Thread_Example()
 {
@@ -209,7 +249,7 @@ void  Thread_Example()
     result = HMPP_GetThreadType(&testThrType);
     printf("%s\n", HMPP_GetStatusString(result));
 
-    if (testThrType == OMP) {
+    if (testThrType == OMP) { // 仅当 HMPP 库开启 OMP 多线程时进入该分支
         printf("thread mode is omp\n");
         #pragma omp parallel for
         for (int32_t i = 0; i < NUMBER_THREAD_LIM; ++i) {
@@ -225,6 +265,12 @@ void  Thread_Example()
         HMPP_GetThreadIdx(&testThrIdx);
         printf("testNumThr = %d, testThrIdx = %d\n", testNumThr, testThrIdx);
     }
+}
+
+int main(void)
+{
+    Thread_Example();
+    return 0;
 }
 ```
 
@@ -253,10 +299,11 @@ void  Thread_Example()
 
 >![](../public_sys-resources/icon-note.gif) **说明：** 
 >
->- 目前HMPP仅发布二进制包，且未开启OMP编译选项，因此暂不支持多线程的功能。
 >- 若支持多线程功能，几个线程之间的打印顺序可能与上述示例回显结果不同。
 
 ### GetCacheInfo
+
+示例中的容量取决于处理器和运行环境。可对照系统中 `/sys/devices/system/cpu/cpu0/cache/index*/size` 的信息核实，注意换算单位。
 
 - **获取L2 Cache大小：**
 
@@ -268,14 +315,14 @@ void  Thread_Example()
 
 - **获取各级缓存的参数，如类型、等级、大小等信息：**
 
-    HmppResult HMPP\_GetCacheParams \(HmppCache \*\*cacheInfo\);
+    HmppResult HMPP\_GetCacheParams \(const HmppCache \*\*cacheInfo\);
 
 **参数**
 
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
-|size|目标地址，指向地址存放缓存的大小。|非空|输出|
-|cacheInfo|目标地址，指向地址存放指向HmppCache数组的指针值。|非空|输出|
+|size|接收缓存容量，单位为字节。|非空|输出|
+|cacheInfo|接收 HmppCache 数组的首地址。level 从 1 开始，size 的单位为字节。type 为 1、2、3 时分别表示数据、指令和统一缓存，0 表示数组结束。|非空|输出|
 
 **返回值**
 
@@ -292,6 +339,10 @@ void  Thread_Example()
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
+#include "hmpp_core.h"
 void  GetCacheInfo_Example()
 {
     int32_t l2CacheSize = 0;
@@ -304,16 +355,25 @@ void  GetCacheInfo_Example()
     printf("%s\n", HMPP_GetStatusString(result));
     printf("maxCacheSize = %d Byte\n\n", maxCacheSize);
 
-    HmppCache *pCacheSize;
+    const HmppCache *pCacheSize = NULL;
     result = HMPP_GetCacheParams(&pCacheSize);
+    if (result != HMPP_STS_NO_ERR || pCacheSize == NULL) {
+        return;
+    }
     printf("%s\n", HMPP_GetStatusString(result));
     int32_t i = 0;
-    while (pCacheSize[i].type) {
+    while (pCacheSize[i].type) { // type 为 0 表示 HmppCache 数组结束
         printf("type = %d\n", pCacheSize[i].type);
-        printf("type = %d\n", pCacheSize[i].level);
-        printf("type = %d Byte\n\n", pCacheSize[i].size);
+        printf("level = %d\n", pCacheSize[i].level);
+        printf("size = %d Byte\n\n", pCacheSize[i].size);
         ++i;
     }
+}
+
+int main(void)
+{
+    GetCacheInfo_Example();
+    return 0;
 }
 ```
 
@@ -328,26 +388,28 @@ maxCacheSize = 33554432 Byte
 
 No Error
 type = 1
-type = 1
-type = 65536 Byte
+level = 1
+size = 65536 Byte
 
 type = 2
-type = 1
-type = 65536 Byte
+level = 1
+size = 65536 Byte
 
 type = 3
-type = 2
-type = 524288 Byte
+level = 2
+size = 524288 Byte
 
 type = 3
-type = 3
-type = 33554432 Byte
+level = 3
+size = 33554432 Byte
 ```
 
 >![](../public_sys-resources/icon-note.gif) **说明：** 
 >实际输出可能与上述结果不同，可调用lscpu对比输出值。
 
 ### GetCpuFreq
+
+若系统不支持查询或当前用户无法读取所需的硬件信息，接口可能返回 HMPP_STS_NOT_SUPPORT，此时请勿使用 mhz 的值。
 
 **获取CPU频率：**
 
@@ -374,26 +436,44 @@ HmppResult HMPP\_GetCpuFreqMhz \(int32\_t \*mhz\);
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
+#include "hmpp_core.h"
 void  GetCpuFreq_Example()
 {
-    int32_t mhz;
+    int32_t mhz = 0;
     HmppResult result = HMPP_GetCpuFreqMhz(&mhz);
     printf("%s\n", HMPP_GetStatusString(result));
-    printf("cpu frequency = %d Mhz\n", mhz);
+    if (result == HMPP_STS_NO_ERR) {
+        printf("cpu frequency = %d MHz\n", mhz);
+    }
+}
+
+int main(void)
+{
+    GetCpuFreq_Example();
+    return 0;
 }
 ```
 
-运行结果：
+查询成功时的输出示例：
 
 ```text
 No Error
-cpu frequency = 2600 Mhz
+cpu frequency = 2600 MHz
 ```
 
 >![](../public_sys-resources/icon-note.gif) **说明：** 
 >
 >- 此接口需要在root用户下，才能有正确返回值。
 >- 实际输出可能与上述结果不同，可调用**dmidecode -t processor | grep "Current"**对比输出值。
+
+当系统不支持查询或缺少所需权限时，可能得到以下输出。
+
+```text
+This system does not support this function
+```
 
 ### GetCpuClock
 
@@ -412,9 +492,19 @@ uint64\_t HMPP\_GetCpuClock \(\);
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
+#include "hmpp_core.h"
 void  GetCpuClock()
 {
-    printf("clock = %llu\n", HMPP_GetCpuClock());
+    printf("clock = %llu\n", (unsigned long long)HMPP_GetCpuClock());
+}
+
+int main(void)
+{
+    GetCpuClock();
+    return 0;
 }
 ```
 
@@ -444,11 +534,15 @@ const HmppLibraryVersion\* HMPP\_GetLibVersion \(\);
 >![](../public_sys-resources/icon-note.gif) **说明：** 
 >
 >1. 不要释放指针指向的内存。
->2. 此API后续不再进行维护，不建议使用，如需使用相关功能，建议使用GetProductVersion接口来替代使用此接口。
+>2. 此API后续不再进行维护，不建议使用，如需使用相关功能，建议改用GetProductVersion接口替代。
 
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
+#include "hmpp_core.h"
 void  HMPP_GetLibVersion_Example()
 {
     const HmppLibraryVersion *libVersion = HMPP_GetLibVersion();
@@ -457,15 +551,23 @@ void  HMPP_GetLibVersion_Example()
     printf("HMPP_VERSION_PATCH = %d\n", libVersion->patch);
     printf("HMPP_VERSION_BUILDDATE = %s\n", libVersion->buildDate);
 }
+
+int main(void)
+{
+    HMPP_GetLibVersion_Example();
+    return 0;
+}
 ```
+
+版本号和构建日期以实际加载的库为准。
 
 运行结果：
 
 ```text
-HMPP_VERSION_MAJOR = 1
-HMPP_VERSION_MINOR = 0
-HMPP_VERSION_PATCH = 0
-HMPP_VERSION_BUILDDATE = 2020.04.27
+HMPP_VERSION_MAJOR = 2
+HMPP_VERSION_MINOR = 6
+HMPP_VERSION_PATCH = 3
+HMPP_VERSION_BUILDDATE = 2026.12.20
 ```
 
 ### GetProductVersion
@@ -496,6 +598,10 @@ HmppResult HMPP\_GetProductVersion\(HmppProVersion \*packageInfo\);
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
+#include "hmpp_core.h"
 void  HMPP_GetProductVersion_Example()
 {
     HmppProVersion versionGet;
@@ -511,6 +617,12 @@ void  HMPP_GetProductVersion_Example()
         printf("Software Version: %s\n", version->softwareVersion);
     }
 }
+
+int main(void)
+{
+    HMPP_GetProductVersion_Example();
+    return 0;
+}
 ```
 
 运行结果：
@@ -519,10 +631,10 @@ void  HMPP_GetProductVersion_Example()
 Product Name: Kunpeng BoostKit
 Product Version: 26.0.0
 Component Name: BoostMedia-HMPP
-Component Version: 2.6.2.beta1
+Component Version: 2.6.3
 Component AppendInfo: gcc
 Software Name: boostmedia-hmpp
-Software Version: 2.6.2.beta1
+Software Version: 2.6.3
 ```
 
 >![](../public_sys-resources/icon-note.gif) **说明：** 
@@ -540,14 +652,14 @@ Software Version: 2.6.2.beta1
 
 - **获取HMPP当前支持的指令集：**
 
-    uint64\_t HMPP\_GetEnabledCpuFeatures\(\)
+    uint64\_t HMPP\_GetEnabledCpuFeatures\(\);
 
 **参数**
 
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
-|cpuFeatures|要设置的HMPP库支持的指令集（SetCpuFeatures）。|hmpp_core.h头文件中提供的几种后缀为_FM的宏。|输入|
-|cpuFeatures|目标地址，指向地址存放CPU支持指令集标记数（GetCpuFeatures）。|非空。|输出|
+|cpuFeatures|要设置的HMPP库支持的指令集（SetCpuFeatures）。|hmpp_core.h头文件中提供的几种后缀为_FM的宏|输入|
+|cpuFeatures|目标地址，指向地址存放CPU支持指令集标记数（GetCpuFeatures）。|非空|输出|
 
 **返回值**
 
@@ -574,22 +686,33 @@ HMPP\_GetEnabledCpuFeatures
 
 **注意**
 
-目前只支持NEON\_FM（在hmppcore.h中定义）一种模式。
+指令集标志定义在 `hmpp_core.h` 中。请分别使用 `HMPP_GetCpuFeatures` 和 `HMPP_GetEnabledCpuFeatures` 查询处理器支持和当前启用的指令集。
 
 **示例**
 
 ```c
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
+#include "hmpp_core.h"
+#include <inttypes.h>
 void  CpuFeature()
 {
     uint64_t cpuFeatures;
     HmppResult result = HMPP_GetCpuFeatures(&cpuFeatures);
     printf("%s\n", HMPP_GetStatusString(result));
-    printf("cpuFeatures = %016x\n", cpuFeatures);
+    printf("cpuFeatures = %016" PRIx64 "\n", cpuFeatures);
 
     result = HMPP_SetCpuFeatures(NEON_FM);
     printf("%s\n", HMPP_GetStatusString(result));
 
-    printf("enabledCpuFeatures = %016x\n", HMPP_GetEnabledCpuFeatures());
+    printf("enabledCpuFeatures = %016" PRIx64 "\n", HMPP_GetEnabledCpuFeatures());
+}
+
+int main(void)
+{
+    CpuFeature();
+    return 0;
 }
 ```
 
@@ -597,14 +720,18 @@ void  CpuFeature()
 
 ```text
 No Error
-cpuFeatures = 0000000000000001
+cpuFeatures = 0000000000000007
 No Error
-enabledCpuFeatures = 0000000000000001
+enabledCpuFeatures = 0000000000000002
 ```
+
+输出说明：cpuFeatures 是处理器支持的指令集掩码，enabledCpuFeatures 是设置后实际启用的掩码。二者按 16 位十六进制数输出，取值取决于处理器、库版本和设置结果。
 
 ### SetDenormAreZeros
 
 **启用或禁用刷零模式：**
+
+在 AArch64 上，此接口控制当前线程的浮点刷零模式。启用后，受该模式影响的浮点运算会将次正规数按零处理，可能改变接近零的计算结果。
 
 HmppResult HMPP\_SetDenormAreZeros \(int32\_t value\);
 
@@ -612,7 +739,7 @@ HmppResult HMPP\_SetDenormAreZeros \(int32\_t value\);
 
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
-|value|0表示禁用非0表示启用|int32_t值范围|输入|
+|value|0表示禁用，非0表示启用。|int32_t值范围|输入|
 
 **返回值**
 
@@ -627,12 +754,23 @@ HmppResult HMPP\_SetDenormAreZeros \(int32\_t value\);
 
 **示例**
 
-```c
+```cpp
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <iostream>
+#include "hmpp.h"
+#include "hmpp_core.h"
+
+using std::cout;
+using std::endl;
 #define LEN 4
 void  SetDenormAreZeros_Example()
 {
     HmppResult result = HMPP_SetDenormAreZeros(1);
     cout << HMPP_GetStatusString(result) << endl;
+    // 2 的 −126 次幂是最小正规正 float。比较该边界两侧的数据，观察次正规数的处理。
     const float a[LEN] = {0.99 * pow(2, -126), 1.0 * pow(2, -126),
                           1.5 * pow(2, -126), 1.5 * pow(2, -126)};
     const float b[LEN] = {0.99 * pow(2, -126), 0.99 * pow(2, -126),
@@ -648,6 +786,12 @@ void  SetDenormAreZeros_Example()
     for (int32_t i = 0; i < LEN; ++i) {
         cout << a[i] + b[i] << endl;
     }
+}
+
+int main()
+{
+    SetDenormAreZeros_Example();
+    return 0;
 }
 ```
 
@@ -669,6 +813,8 @@ No Error
 ### Init
 
 **初始化函数：**
+
+HMPP_Init 通过查询 L2 缓存、最大缓存和各级缓存参数准备缓存信息。此接口无入参，不能代替滤波或变换接口各自的策略初始化。
 
 HmppResult HMPP\_Init\(\);
 
@@ -696,7 +842,7 @@ HmppResult HMPP\_ParallelFor \(int32\_t numTasks, void \*arg, function func\);
 
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
-|numTasks|任务数。|大于0（小于0不会报异常，可以认为就是一个任务都不创建）。|输入|
+|numTasks|任务数。|大于0（小于0不会报异常，可以认为就是一个任务都不创建）|输入|
 |arg|地址，指向func函数的参数值。|非空|输入|
 |func|要执行函数（即任务）的函数指针。|非空|输入|
 
@@ -716,7 +862,17 @@ HmppResult HMPP\_ParallelFor \(int32\_t numTasks, void \*arg, function func\);
 
 **示例**
 
-```c
+```cpp
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <iostream>
+#include "hmpp.h"
+#include "hmpp_core.h"
+
+using std::cout;
+using std::endl;
 #define LEN 20
  
 void  ParallelFor_Example()
@@ -743,10 +899,19 @@ void  ParallelFor_Example()
     }
 
     HmppResult result = HMPP_ParallelFor(LEN / arg.rangeLen, (void*)&arg, func);
+    if (result != HMPP_STS_NO_ERR) {
+        return;
+    }
 
     for (int32_t i = 0; i < LEN; ++i) {
         printf("%d\n", arg.val[i]);
     }
+}
+
+int main()
+{
+    ParallelFor_Example();
+    return 0;
 }
 ```
 
@@ -774,3 +939,9 @@ void  ParallelFor_Example()
 19
 20
 ```
+
+## 修订记录
+
+| 文档版本 | 发布日期 | 修改说明 |
+| --- | --- | --- |
+| 01 | 2026-12-30 | 第一次正式发布。 |

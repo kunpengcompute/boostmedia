@@ -2,19 +2,19 @@
 
 本文提供使用HMPP过程的常见问题以及解决办法。
 
-## 接口调用时提示头文件和引用动态库错误
+## 接口调用时头文件和动态库报错
 
 **问题现象描述**
 
 头文件包含错误：
 
-```shell
+```output
 fatal error: hmpp.h: No such file or directory
 ```
 
 引用动态库错误：
 
-```shell
+```output
 ./test: error while loading shared libraries: libHMPP_core.so.**xxxx**: cannot open shared object file: No such file or directory
 ```
 
@@ -31,15 +31,16 @@ fatal error: hmpp.h: No such file or directory
  1. 检查HMPP是否已安装。
 
     通过以下命令查找是否存在HMPP头文件和动态库，如果不存在则需要重新安装HMPP。
+重新安装步骤见[软件包安装指南](installation_guide.md)。
 
     ```bash
-    ll /usr/local/include/HMPP
-    ll /usr/local/lib/HMPP
+    ls -l /usr/local/include/HMPP
+    ls -l /usr/local/lib/HMPP
     ```
     
  2. 添加环境变量。
 
-     1. 打开“/etc/profile“文件。
+     1. 使用有系统配置修改权限的账号打开 `/etc/profile`。该文件影响所有用户。仅需在当前终端使用时，可直接执行下一步的 export 命令。
         
         ```bash
         vi /etc/profile
@@ -60,3 +61,11 @@ fatal error: hmpp.h: No such file or directory
         ```bash
         source /etc/profile
         ```
+
+     5. 在当前终端执行 `printenv C_INCLUDE_PATH CPLUS_INCLUDE_PATH LD_LIBRARY_PATH`，确认输出包含所设置的头文件及库目录，然后重新编译并运行程序。
+
+## 修订记录
+
+| 文档版本 | 发布日期 | 修改说明 |
+| --- | --- | --- |
+| 01 | 2026-12-30 | 第一次正式发布。 |

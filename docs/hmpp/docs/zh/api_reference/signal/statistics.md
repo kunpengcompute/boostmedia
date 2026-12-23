@@ -1,20 +1,22 @@
 # 统计与分析
 
+本页介绍信号的相关分析、统计量、范数、功率谱估计和过零统计。各节说明如何提供输入向量、配置计算参数并读取结果。
+
 [返回模块目录](index.md) | [返回HMPP API参考](../../api_reference.md)
 
 ## AutoCorrNorm
 
 计算src向量（长度为srcLen）的归一化自相关，结果存储到dst向量中。归一化支持正常、有偏和无偏自相关三种模式，计算公式如下：
 
-![](../../figures/zh-cn_formulaimage_0000002518281692.png)
+![自相关对源序列的共轭与延迟 n 后的序列逐项相乘求和](../../figures/zh-cn_formulaimage_0000002518281692.png)
 
-![](../../figures/zh-cn_formulaimage_0000002549921427.png)
+![有偏自相关将乘积之和除以源长度 srcLen](../../figures/zh-cn_formulaimage_0000002549921427.png)
 
-![](../../figures/zh-cn_formulaimage_0000002550041415.png)
+![无偏自相关将乘积之和除以重叠长度 srcLen − n](../../figures/zh-cn_formulaimage_0000002550041415.png)
 
-![](../../figures/zh-cn_formulaimage_0000002550041429.png)
+![复共轭保持实部不变，虚部变号](../../figures/zh-cn_formulaimage_0000002550041429.png)
 
-![](../../figures/zh-cn_formulaimage_0000002518281684.png)
+![源向量下标超出 0 至 srcLen−1 时按零处理](../../figures/zh-cn_formulaimage_0000002518281684.png)
 
 该函数调用流程如下：
 
@@ -26,13 +28,13 @@
 
 - **初始化操作：**
 
-    HmppResult HMPPS\_AutoCorrInit\_32f\(int32\_t srcLen, int32\_t dstLen, HmppAlgMode calcMode, HmppsCorrPolicy\_32f \*\*policy\);
+    HmppResult HMPPS\_AutoCorrInit\_32f\(int32\_t srcLen, int32\_t dstLen, HmppAlgMode algMode, HmppsCorrPolicy\_32f \*\*policy\);
 
-    HmppResult HMPPS\_AutoCorrInit\_64f\(int32\_t srcLen, int32\_t dstLen, HmppAlgMode calcMode, HmppsCorrPolicy\_64f \*\*policy\);
+    HmppResult HMPPS\_AutoCorrInit\_64f\(int32\_t srcLen, int32\_t dstLen, HmppAlgMode algMode, HmppsCorrPolicy\_64f \*\*policy\);
 
-    HmppResult HMPPS\_AutoCorrInit\_32fc\(int32\_t srcLen, int32\_t dstLen, HmppAlgMode calcMode, HmppsCorrPolicy\_32fc \*\*policy\);
+    HmppResult HMPPS\_AutoCorrInit\_32fc\(int32\_t srcLen, int32\_t dstLen, HmppAlgMode algMode, HmppsCorrPolicy\_32fc \*\*policy\);
 
-    HmppResult HMPPS\_AutoCorrInit\_64fc\(int32\_t srcLen, int32\_t dstLen, HmppAlgMode calcMode, HmppsCorrPolicy\_64fc \*\*policy\);
+    HmppResult HMPPS\_AutoCorrInit\_64fc\(int32\_t srcLen, int32\_t dstLen, HmppAlgMode algMode, HmppsCorrPolicy\_64fc \*\*policy\);
 
 - **主函数操作：**
 
@@ -44,7 +46,7 @@
 
     HmppResult HMPPS\_AutoCorrNorm\_64fc\(const Hmpp64fc \*src, int32\_t srcLen, Hmpp64fc \*dst, int32\_t dstLen, HmppNormMode normMode, HmppsCorrPolicy\_64fc \*policy\);
 
-- **释放内存操作**：
+- **释放内存操作：**
 
     HmppResult HMPPS\_CorrRelease\_32f\(HmppsCorrPolicy\_32f \*policy\);
 
@@ -61,9 +63,9 @@
 |src|指向源向量指针。|非空|输入|
 |srcLen|源向量长度。|(0, INT_MAX]|输入|
 |dst|指向目标向量指针。|非空|输出|
-|dstLen|目标向量长度。|非空|输入|
-|algMode|计算使用的算法模型。定义在枚举类型HmppAlgMode中，请参见枚举类型。|枚举体HmppAlgMode元素：HMPP_ALG_AUTO、HMPP_ALG_DEFAULT、HMPP_ALG_FFT|输入|
-|normMode|数据归一化模式。定义在枚举类型HmppNormMode中，请参见枚举类型。|枚举体HmppNormMode元素：HMPP_NORM_NORMAL、HMPP_NORM_BIASED、HMPP_NORM_UNBIASED|输入|
+|dstLen|目标向量长度。|(0, INT_MAX]|输入|
+|algMode|计算方式，参见[枚举类型](../common.md#枚举类型)。|HMPP_ALG_AUTO 自动选择，HMPP_ALG_DEFAULT 直接计算，HMPP_ALG_FFT 使用快速傅里叶变换。|输入|
+|normMode|数据归一化模式。定义在枚举类型HmppNormMode中，请参见[枚举类型](../common.md#枚举类型)。|枚举体HmppNormMode元素：HMPP_NORM_NORMAL、HMPP_NORM_BIASED、HMPP_NORM_UNBIASED|输入|
 |policy（init函数中）|指向内存存储CorrPolicy的指针。|非空|输出|
 |policy（主函数中和release函数中）|指向CorrPolicy结构体的指针。|非空|输入|
 
@@ -80,19 +82,23 @@
 |HMPP_STS_NULL_PTR_ERR|当任何指定的指针为空时指示错误。|
 |HMPP_STS_SIZE_ERR|当srcLen或dstLen小于或等于0时指示错误。|
 |HMPP_STS_MISMATCH|Init函数申请内存的问题规模和主函数中实际计算的问题规模不匹配。|
-|HMPP_STS_OVERFLOW_ERR|FFT加速模型的问题规模过大。|
+|HMPP_STS_OVERFLOW|FFT加速模型的问题规模过大。|
 |HMPP_STS_MALLOC_FAILED|Init函数中进行算法模型所需内存申请失败。|
 
 **注意**
 
 - 调用该接口计算之前，必须调用Init接口初始化HmppsCorrPolicy\_32f规范结构。
-- HmppsCorrPolicy\_32f结构体初始化需在Init函数中进行申请的，用户无法自己进行该结构体申请定义。
+- 策略结构体由配套的初始化接口分配，使用完毕后调用对应的释放接口。
 - src和dst不能是同一数组，否则可能导致结果错误。
-- 使用HMPP\_ALG\_AUTO或HMPP\_ALG\_FFT模式时，当srcLen和dstLen较大时会出现OVERFLOW错误提示。
+- 使用HMPP\_ALG\_AUTO或HMPP\_ALG\_FFT模式时，当srcLen和dstLen超出FFT加速模型支持的问题规模上限时会出现OVERFLOW错误提示。
 
 **示例**
 
 ```c
+// 对同一信号按不同延迟计算自相关值。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 void AutoCorrNorm_Example()
 {
     const int len = 10;
@@ -113,6 +119,7 @@ void AutoCorrNorm_Example()
     result = HMPPS_AutoCorrNorm_32f(src, srcLen, dst, dstLen, HMPP_NORM_NORMAL, policy);
     if (result != HMPP_STS_NO_ERR) {
         printf("AutoCorr failed");
+        HMPPS_CorrRelease_32f(policy);
         return;
     }
     for (int i = 0; i < dstLen; ++i) {
@@ -120,19 +127,25 @@ void AutoCorrNorm_Example()
     }
     HMPPS_CorrRelease_32f(policy);
 }
+
+int main(void)
+{
+    AutoCorrNorm_Example();
+    return 0;
+}
 ```
 
 运行结果：
 
 ```text
-10 9 8 7 6 5 4 3 2 1
+10.00 9.00 8.00 7.00 6.00 5.00 4.00 3.00 2.00 1.00
 ```
 
 ## CountInRange
 
 统计向量中在特定区间范围内数据的个数。
 
-当向量元素满足_lowerBound < src\[n \] < upperBound_时，pCounts = pCounts + 1。
+统计满足 `lowerBound < src[n] < upperBound` 的元素个数，并将结果写入 counts。两个端点都不计入。
 
 函数接口声明如下：
 
@@ -163,6 +176,10 @@ HmppResult HMPPS\_CountInRange\_32s\(const int32\_t \*src, int32\_t len, int32\_
 **示例**
 
 ```c
+// 统计向量中满足区间条件的整数个数。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void CountInRangeExample(void)
@@ -179,6 +196,12 @@ void CountInRangeExample(void)
     }
     printf("countInRange = %d\n", count);
 }
+
+int main(void)
+{
+    CountInRangeExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -189,15 +212,15 @@ result = 0  countInRange = 5
 
 ## CrossCorrNorm
 
-计算src1向量（长度为src1Len）和src2向量（长度为src2Len）的归一化互相关，结果存储到dst向量中。归一化支持正常、有偏和无偏自相关三种模式，计算公式如下：
+计算src1向量（长度为src1Len）和src2向量（长度为src2Len）的归一化互相关，结果存储到dst向量中。归一化支持正常、有偏和无偏互相关三种模式，计算公式如下：
 
-![](../../figures/zh-cn_formulaimage_0000002549921749.png)
+![互相关对第一序列的共轭与第二序列偏移 n + lowLag 后的样本相乘求和](../../figures/zh-cn_formulaimage_0000002549921749.png)
 
-![](../../figures/zh-cn_formulaimage_0000002550041751.png)
+![有偏互相关将乘积之和除以两个源长度中的较小值](../../figures/zh-cn_formulaimage_0000002550041751.png)
 
-![](../../figures/zh-cn_formulaimage_0000002550041745.png)
+![互相关的归一化分母取两段长度和偏移后有效长度中的最小值](../../figures/zh-cn_formulaimage_0000002550041745.png)
 
-![](../../figures/zh-cn_formulaimage_0000002549921755.png)
+![第二个源向量下标超出 0 至 src2Len−1 时按零处理](../../figures/zh-cn_formulaimage_0000002549921755.png)
 
 该函数调用流程如下：
 
@@ -209,13 +232,13 @@ result = 0  countInRange = 5
 
 - **初始化操作：**
 
-    HmppResult HMPPS\_CrossCorrInit\_32f\(int32\_t src1Len, int32\_t src2Len, int32\_t dstLen, int32\_t lowLag, HmppCalcMode calcMode, HmppsCorrPolicy\_32f \*\*policy\);
+    HmppResult HMPPS\_CrossCorrInit\_32f\(int32\_t src1Len, int32\_t src2Len, int32\_t dstLen, int32\_t lowLag, HmppAlgMode algMode, HmppsCorrPolicy\_32f \*\*policy\);
 
-    HmppResult HMPPS\_CrossCorrInit\_64f\(int32\_t src1Len, int32\_t src2Len, int32\_t dstLen, int32\_t lowLag, HmppCalcMode calcMode, HmppsCorrPolicy\_64f \*\*policy\);
+    HmppResult HMPPS\_CrossCorrInit\_64f\(int32\_t src1Len, int32\_t src2Len, int32\_t dstLen, int32\_t lowLag, HmppAlgMode algMode, HmppsCorrPolicy\_64f \*\*policy\);
 
-    HmppResult HMPPS\_CrossCorrInit\_32fc\(int32\_t src1Len, int32\_t src2Len, int32\_t dstLen, int32\_t lowLag, HmppCalcMode calcMode, HmppsCorrPolicy\_32fc \*\*policy\);
+    HmppResult HMPPS\_CrossCorrInit\_32fc\(int32\_t src1Len, int32\_t src2Len, int32\_t dstLen, int32\_t lowLag, HmppAlgMode algMode, HmppsCorrPolicy\_32fc \*\*policy\);
 
-    HmppResult HMPPS\_CrossCorrInit\_64fc\(int32\_t src1Len, int32\_t src2Len, int32\_t dstLen, int32\_t lowLag, HmppCalcMode calcMode, HmppsCorrPolicy\_64fc \*\*policy\);
+    HmppResult HMPPS\_CrossCorrInit\_64fc\(int32\_t src1Len, int32\_t src2Len, int32\_t dstLen, int32\_t lowLag, HmppAlgMode algMode, HmppsCorrPolicy\_64fc \*\*policy\);
 
 - **主函数操作：**
 
@@ -227,7 +250,7 @@ result = 0  countInRange = 5
 
     HmppResult HMPPS\_CrossCorrNorm\_64fc\(const Hmpp64fc \*src1, int32\_t src1Len, const Hmpp64fc \*src2, int32\_t src2Len, Hmpp64fc \*dst, int32\_t dstLen, int32\_t lowLag, HmppNormMode normMode, HmppsCorrPolicy\_64fc \*policy\);
 
-- **释放内存操作**：
+- **释放内存操作：**
 
     HmppResult HMPPS\_CorrRelease\_32f\(HmppsCorrPolicy\_32f \*policy\);
 
@@ -248,8 +271,8 @@ result = 0  countInRange = 5
 |dst|指向目的向量的指针。|非空|输出|
 |dstLen|目标向量长度。|(0, INT_MAX]|输入|
 |lowLag|互相关最小滞后。|[INT_MIN,INT_MAX]|输入|
-|algMode|计算使用的算法模型。定义在枚举类型HmppAlgMode中，请参见枚举类型。|枚举体HmppAlgMode元素：HMPP_ALG_AUTO、HMPP_ALG_DEFAULT、HMPP_ALG_FFT|输入|
-|normMode|数据归一化模式。定义在枚举类型HmppNormMode中，请参见枚举类型。|枚举体HmppNormMode元素：HMPP_NORM_NORMAL、HMPP_NORM_BIASED、HMPP_NORM_UNBIASED|输入|
+|algMode|计算方式，参见[枚举类型](../common.md#枚举类型)。|HMPP_ALG_AUTO 自动选择，HMPP_ALG_DEFAULT 直接计算，HMPP_ALG_FFT 使用快速傅里叶变换。|输入|
+|normMode|数据归一化模式。定义在枚举类型HmppNormMode中，请参见[枚举类型](../common.md#枚举类型)。|枚举体HmppNormMode元素：HMPP_NORM_NORMAL、HMPP_NORM_BIASED、HMPP_NORM_UNBIASED|输入|
 |policy（init函数中）|指向内存存储CorrPolicy的指针。|非空|输出|
 |policy（主函数中和release函数中）|指向CorrPolicy结构体的指针。|非空|输入|
 
@@ -266,19 +289,23 @@ result = 0  countInRange = 5
 |HMPP_STS_NULL_PTR_ERR|当任何指定的指针为空时指示错误。|
 |HMPP_STS_SIZE_ERR|当src1Len、src2Len或dstLen ≤ 0时指示错误。|
 |HMPP_STS_MISMATCH|Init函数申请内存的问题规模和主函数中实际计算的问题规模不匹配。|
-|HMPP_STS_OVERFLOW_ERR|FFT加速模型的问题规模过大。|
+|HMPP_STS_OVERFLOW|FFT加速模型的问题规模过大。|
 |HMPP_STS_MALLOC_FAILED|Init函数中进行算法模型所需内存申请失败。|
 
 **注意**
 
 - 调用该接口计算之前，必须调用Init接口初始化HmppsCorrPolicy\_32f规范结构。
-- HmppsCorrPolicy\_32f结构体初始化需在Init函数中进行申请的，用户无法自己进行该结构体申请定义。
+- 策略结构体由配套的初始化接口分配，使用完毕后调用对应的释放接口。
 - src1、src2不能和dst是同一数组，否则可能导致结果错误。
-- 使用HMPP\_ALG\_AUTO或HMPP\_ALG\_FFT模式时，当src1Len、src2Len、dstLen较大时会出现OVERFLOW错误提示。
+- 使用HMPP\_ALG\_AUTO或HMPP\_ALG\_FFT模式时，当src1Len、src2Len、dstLen超出FFT加速模型支持的问题规模上限时会出现OVERFLOW错误提示。
 
 **示例**
 
 ```c
+// 将两个信号按延迟错开，计算互相关值。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 void CrossCorrNorm_Example()
 {
     const int src1Len = 10;
@@ -291,6 +318,7 @@ void CrossCorrNorm_Example()
     HmppsCorrPolicy_32f *policy = NULL;
     for (int i = 0; i < src1Len; ++i) src1[i] = 1;
     for (int i = 0; i < src2Len; ++i) src2[i] = 1;
+    // 从延迟 −1 开始，后续输出的延迟依次递增 1。
     int lowLag = -1;
 
     HmppResult result = HMPPS_CrossCorrInit_32f(src1Len, src2Len, dstLen, lowLag, HMPP_ALG_AUTO, &policy);
@@ -301,6 +329,7 @@ void CrossCorrNorm_Example()
     result = HMPPS_CrossCorrNorm_32f(src1, src1Len, src2, src2Len, dst, dstLen, lowLag, HMPP_NORM_NORMAL, policy);
     if (result != HMPP_STS_NO_ERR) {
         printf("CrossCorr failed");
+        HMPPS_CorrRelease_32f(policy);
         return;
     }
     for (int i = 0; i < dstLen; ++i) {
@@ -309,12 +338,18 @@ void CrossCorrNorm_Example()
     HMPPS_CorrRelease_32f(policy);
 
 }
+
+int main(void)
+{
+    CrossCorrNorm_Example();
+    return 0;
+}
 ```
 
 运行结果：
 
 ```text
-5 5 4 3 2 1 0 0 0 0
+5.00 5.00 4.00 3.00 2.00 1.00 0.00 0.00 0.00 0.00
 ```
 
 ## DotProd
@@ -382,11 +417,15 @@ void CrossCorrNorm_Example()
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|src1、src2、dp这几个入参中存在空指针。|
 |HMPP_STS_SIZE_ERR|len小于或等于0。|
-|HMPP_STS_SCALE_ERR|scale不在(0,INF)范围内或输入为nan。|
+|HMPP_STS_SCALE_ERR|scale不在(0,INF)范围内或输入为NaN。|
 
 **示例**
 
 ```c
+// 将两个向量的对应元素相乘后求和。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void DotProdExample(void)
@@ -401,6 +440,12 @@ void DotProdExample(void)
         return;
     }
     printf("dotProd = %.2f\n", dst);
+}
+
+int main(void)
+{
+    DotProdExample();
+    return 0;
 }
 ```
 
@@ -427,7 +472,7 @@ HmppResult HMPPS\_FindNearest\_16u\(const uint16\_t \*inVals, uint16\_t \*outVal
 |inVals|指向指定元素向量的指针。|非空|输入|
 |outVals|指向查找结果元素向量的指针。|非空|输出|
 |outIndexes|指向查找结果元素索引向量的指针。|非空|输出|
-|len|inVals向量的长度|(0,INT_MAX]|输入|
+|len|inVals向量的长度。|(0,INT_MAX]|输入|
 |table|指向单调不减向量表。|非空|输入|
 |tblLen|向量表的长度。|(0,INT_MAX]|输入|
 
@@ -446,6 +491,10 @@ HmppResult HMPPS\_FindNearest\_16u\(const uint16\_t \*inVals, uint16\_t \*outVal
 **示例**
 
 ```c
+// 在查找表中为各输入值寻找最近的元素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define  TABLE_SIZE_T 13
 #define  BUFFER_SIZE_T 11
 void FindNearestExample()
@@ -467,6 +516,12 @@ void FindNearestExample()
         }
         printf("\n");
     }
+}
+
+int main(void)
+{
+    FindNearestExample();
+    return 0;
 }
 ```
 
@@ -512,6 +567,10 @@ HmppResult HMPPS\_FindNearestOne\_16u\(uint16\_t inVal, uint16\_t \*outVal, int3
 **示例**
 
 ```c
+// 在查找表中为一个输入值寻找最近的元素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define  BUFFER_SIZE_T 11
 void FindNearestOneExample()
 {
@@ -524,6 +583,12 @@ void FindNearestOneExample()
         printf("outVal = %d\n", outVal);
         printf("outIndex = %d\n", outIndex);
     }
+}
+
+int main(void)
+{
+    FindNearestOneExample();
+    return 0;
 }
 ```
 
@@ -575,6 +640,10 @@ outIndex = 8
 **示例**
 
 ```c
+// 找出有符号整数向量的最大值。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void MaxExample(void)
@@ -587,6 +656,12 @@ void MaxExample(void)
         return;
     }
     printf("max = %d\n", max);
+}
+
+int main(void)
+{
+    MaxExample();
+    return 0;
 }
 ```
 
@@ -637,6 +712,10 @@ result = 0  max = 56
 **示例**
 
 ```c
+// 求所有元素绝对值的最大值。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void MaxAbsExample(void)
@@ -650,6 +729,12 @@ void MaxAbsExample(void)
         return;
     }
     printf("maxAbs = %d\n", maxAbs);
+}
+
+int main(void)
+{
+    MaxAbsExample();
+    return 0;
 }
 ```
 
@@ -665,7 +750,7 @@ result = 0  maxAbs = 31
 
 函数接口声明如下：
 
-HmppResult HMPPS\_MaxAbsIndx\_16s\(const int16\_t \*src int32\_t len, int16\_t \*maxAbs, int32\_t \*indx\);
+HmppResult HMPPS\_MaxAbsIndx\_16s\(const int16\_t \*src, int32\_t len, int16\_t \*maxAbs, int32\_t \*indx\);
 
 HmppResult HMPPS\_MaxAbsIndx\_32s\(const int32\_t \*src, int32\_t len, int32\_t \*maxAbs, int32\_t \*indx\);
 
@@ -687,12 +772,16 @@ HmppResult HMPPS\_MaxAbsIndx\_32s\(const int32\_t \*src, int32\_t len, int32\_t 
 
 |错误码|描述|
 |--|--|
-|HMPP_STS_NULL_PTR_ERR|src、maxAbs、indx这两个入参中存在空指针。|
+|HMPP_STS_NULL_PTR_ERR|src、maxAbs、indx这三个入参中存在空指针。|
 |HMPP_STS_SIZE_ERR|len小于或等于0。|
 
 **示例**
 
 ```c
+// 求最大的绝对值及其在源向量中的位置。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void MaxAbsIndxExample(void)
@@ -707,6 +796,12 @@ void MaxAbsIndxExample(void)
         return;
     }
     printf("maxAbs = %d, index of maxAbs is %d\n", maxAbs, maxIndex);
+}
+
+int main(void)
+{
+    MaxAbsIndxExample();
+    return 0;
 }
 ```
 
@@ -766,11 +861,15 @@ maxAbs = 31, index of maxAbs is 7
 
 **注意**
 
-入参len是无符号类型的数据，传入负数会导致len变为一个大数，会发生未知错误。
+入参len为有符号类型（int32_t），传入小于或等于0的值时返回HMPP_STS_SIZE_ERR。
 
 **示例**
 
 ```c
+// 逐项比较两个浮点向量，保留较大值。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void MaxEveryExample(void)
@@ -778,7 +877,7 @@ void MaxEveryExample(void)
     float src1[BUFFER_SIZE_T] = {3.25, 0.45, 2.23, -8.11, 3.10, 15.56, 26.53, -31.13, 1.44, 23.18};
     float src2[BUFFER_SIZE_T] = {0.32, 0.56, -12.45, 45.67, 12.10, -2.11, -7.60, 6.78, 8.88, 1.24};
     float dst[BUFFER_SIZE_T];
-    (void)HMPPS_Zero_32f(dst, BUFFER_SIZE_T); // 数组初始化，将dst所有元素初始化为0.
+    (void)HMPPS_Zero_32f(dst, BUFFER_SIZE_T); // 数组初始化，将dst所有元素初始化为0。
 
     HmppResult result = HMPPS_MaxEvery_32f(src1, src2, dst, BUFFER_SIZE_T);
     printf("result = %d\n", result);
@@ -790,6 +889,12 @@ void MaxEveryExample(void)
         printf("  %.2f", dst[i]);
     }
     printf("\n");
+}
+
+int main(void)
+{
+    MaxEveryExample();
+    return 0;
 }
 ```
 
@@ -842,6 +947,10 @@ The max vector is: 3.25  0.56  2.23  45.67  12.10  15.56  26.53  6.78  8.88  23.
 **示例**
 
 ```c
+// 同时返回最大值和对应索引。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void MaxIndxExample(void)
@@ -856,6 +965,12 @@ void MaxIndxExample(void)
         return;
     }
     printf("max = %d, index of max is %d\n", max, maxIndex);
+}
+
+int main(void)
+{
+    MaxIndxExample();
+    return 0;
 }
 ```
 
@@ -897,8 +1012,8 @@ max = 26, index of max is 6
 |src|指向源向量的指针。|非空|输入|
 |len|向量长度。|(0,INT_MAX]|输入|
 |mean|指向平均值的指针。|非空|输出|
-|hint|算法模式。定义在枚举类型HmppHintAlgorithm中，请参见枚举类型。|枚举体HmppHintAlgorithm元素：HMPP_ALGHINT_NONEHMPP_ALGHINT_FASTHMPP_ALGHINT_ACCURATE|输入|
-|scale|缩放因数。|(0,INF)且输入为2<sup>n</sup>|输入|
+|hint|算法模式。定义在枚举类型HmppHintAlgorithm中，请参见[枚举类型](../common.md#枚举类型)。|枚举体HmppHintAlgorithm元素：HMPP_ALGHINT_NONE、HMPP_ALGHINT_FAST、HMPP_ALGHINT_ACCURATE|输入|
+|scale|缩放系数。|(0,INF)且输入为2<sup>n</sup>|输入|
 
 **返回值**
 
@@ -916,6 +1031,10 @@ max = 26, index of max is 6
 **示例**
 
 ```c
+// 计算浮点向量各元素的算术平均值。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void MeanExample(void)
@@ -931,6 +1050,12 @@ void MeanExample(void)
     }
     printf("mean = %.3f\n", mean);
 }
+
+int main(void)
+{
+    MeanExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -945,11 +1070,11 @@ result = 0  mean = 4.096
 
 - 平均值
 
-    ![](../../figures/zh-cn_formulaimage_0000002549921525.png)
+    ![算术平均值等于所有输入元素之和除以 len](../../figures/zh-cn_formulaimage_0000002549921525.png)
 
 - 标准差
 
-    ![](../../figures/zh-cn_formulaimage_0000002518441676.png)
+    ![样本标准差为离均差平方和除以 len−1 后的平方根](../../figures/zh-cn_formulaimage_0000002518441676.png)
 
 函数接口声明如下：
 
@@ -973,7 +1098,7 @@ result = 0  mean = 4.096
 |len|向量长度。|[2,INT_MAX]|输入|
 |mean|指向平均值的指针。|非空|输出|
 |stdDev|指向标准差的指针。|非空|输出|
-|hint|算法模式。定义在枚举类型HmppHintAlgorithm中，请参见枚举类型。|枚举体HmppHintAlgorithm元素：HMPP_ALGHINT_NONEHMPP_ALGHINT_FASTHMPP_ALGHINT_ACCURATE|输入|
+|hint|算法模式。定义在枚举类型HmppHintAlgorithm中，请参见[枚举类型](../common.md#枚举类型)。|枚举体HmppHintAlgorithm元素：HMPP_ALGHINT_NONE、HMPP_ALGHINT_FAST、HMPP_ALGHINT_ACCURATE|输入|
 |scale|缩放系数。|(0,INF)且输入为2<sup>n</sup>|输入|
 
 **返回值**
@@ -992,6 +1117,10 @@ result = 0  mean = 4.096
 **示例**
 
 ```c
+// 一次调用得到均值和标准差。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void MeanStdDevExample(void)
@@ -1007,6 +1136,12 @@ void MeanStdDevExample(void)
         return;
     }
     printf("mean = %.3f, stdDev = %.3f\n", mean, stdDev);
+}
+
+int main(void)
+{
+    MeanStdDevExample();
+    return 0;
 }
 ```
 
@@ -1058,6 +1193,10 @@ mean = 4.096, stdDev = 2.681
 **示例**
 
 ```c
+// 找出有符号整数向量的最小值。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void MinExample(void)
@@ -1071,6 +1210,12 @@ void MinExample(void)
         return;
     }
     printf("min = %d\n", min);
+}
+
+int main(void)
+{
+    MinExample();
+    return 0;
 }
 ```
 
@@ -1121,6 +1266,10 @@ result = 0  min = 1
 **示例**
 
 ```c
+// 求所有元素绝对值的最小值。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void MinAbsExample(void)
@@ -1134,6 +1283,12 @@ void MinAbsExample(void)
         return;
     }
     printf("minAbs = %d\n", minAbs);
+}
+
+int main(void)
+{
+    MinAbsExample();
+    return 0;
 }
 ```
 
@@ -1177,6 +1332,10 @@ HmppResult HMPPS\_MinAbsIndx\_32s\(const int32\_t \*src, int32\_t len, int32\_t 
 **示例**
 
 ```c
+// 求最小的绝对值及其在源向量中的位置。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void MinAbsIndxExample(void)
@@ -1191,6 +1350,12 @@ void MinAbsIndxExample(void)
         return;
     }
     printf("minAbs = %d, index of minAbs is %d\n", minAbs, minIndex);
+}
+
+int main(void)
+{
+    MinAbsIndxExample();
+    return 0;
 }
 ```
 
@@ -1250,11 +1415,15 @@ minAbs = 0, index of minAbs is 1
 
 **注意**
 
-入参len是无符号类型的数据，传入负数会导致len变为一个大数，会发生未知错误。
+入参len为有符号类型（int32_t），传入小于或等于0的值时返回HMPP_STS_SIZE_ERR。
 
 **示例**
 
 ```c
+// 逐项比较两个浮点向量，保留较小值。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void MinEveryExample(void)
@@ -1273,6 +1442,12 @@ void MinEveryExample(void)
         printf("  %.2f", dst[i]);
     }
     printf("\n");
+}
+
+int main(void)
+{
+    MinEveryExample();
+    return 0;
 }
 ```
 
@@ -1325,6 +1500,10 @@ The min vector is:  0.32  0.45  -12.45  -8.11  3.10  -2.11  -7.60  -31.13  1.44 
 **示例**
 
 ```c
+// 同时返回最小值和对应索引。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void MinIndxExample(void)
@@ -1339,6 +1518,12 @@ void MinIndxExample(void)
         return;
     }
     printf("min = %d, index of min is %d\n", min, minIndex);
+}
+
+int main(void)
+{
+    MinIndxExample();
+    return 0;
 }
 ```
 
@@ -1397,6 +1582,10 @@ min = -31, index of min is 7
 **示例**
 
 ```c
+// 一次遍历所需的输入向量，求出最小值和最大值。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void MinMaxExample(void)
@@ -1411,6 +1600,12 @@ void MinMaxExample(void)
         return;
     }
     printf("min = %d, max = %d\n", min, max);
+}
+
+int main(void)
+{
+    MinMaxExample();
+    return 0;
 }
 ```
 
@@ -1471,6 +1666,10 @@ min = -31, max = 26
 **示例**
 
 ```c
+// 同时返回两个极值及其各自索引。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void MinMaxIndxExample(void)
@@ -1489,6 +1688,12 @@ void MinMaxIndxExample(void)
     printf("min = %d, index of min is %d\n", min, minIndex);
     printf("max = %d, index of max is %d\n", max, maxIndex);
 }
+
+int main(void)
+{
+    MinMaxIndxExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -1505,15 +1710,15 @@ max = 26, index of max is 6
 
 - L1范数
 
-    ![](../../figures/zh-cn_formulaimage_0000002518281800.png)
+    ![L1 范数为各元素绝对值之和](../../figures/zh-cn_formulaimage_0000002518281800.png)
 
 - L2范数
 
-    ![](../../figures/zh-cn_formulaimage_0000002549921551.png)
+    ![L2 范数为各元素模的平方和的平方根](../../figures/zh-cn_formulaimage_0000002549921551.png)
 
 - ∞范数
 
-    ![](../../figures/zh-cn_formulaimage_0000002549921561.png)
+    ![最大范数取所有元素的绝对值中的最大值](../../figures/zh-cn_formulaimage_0000002549921561.png)
 
 函数接口声明如下：
 
@@ -1596,11 +1801,15 @@ max = 26, index of max is 6
 **示例**
 
 ```c
+// 分别计算同一向量的无穷范数、L1 范数和 L2 范数。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void NormExample(void)
 {
-    float[BUFFER_SIZE_T] = {3, 0, 2, -8, 3, 1, 7, 5, -2, 1};
+    float src[BUFFER_SIZE_T] = {3, 0, 2, -8, 3, 1, 7, 5, -2, 1};
     float norm1[1];
     float norm2[1];
     float norm3[1];
@@ -1625,6 +1834,12 @@ void NormExample(void)
     printf("L2 = %.2f\n", norm3[0]);
     printf("\n");
 }
+
+int main(void)
+{
+    NormExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -1640,19 +1855,19 @@ L2 = 12.88
 
 ## NormDiff
 
-两个向量差值的1范数（L1）、2范数（L2）或∞范数（Inf）。计算公式如下：
+计算两个向量差值的1范数（L1）、2范数（L2）或∞范数（Inf）。计算公式如下：
 
 - L1范数
 
-    ![](../../figures/zh-cn_formulaimage_0000002518281922.png)
+    ![差向量的 L1 范数等于对应元素之差的绝对值之和](../../figures/zh-cn_formulaimage_0000002518281922.png)
 
 - L2范数
 
-    ![](../../figures/zh-cn_formulaimage_0000002518441828.png)
+    ![差向量的 L2 范数等于对应元素之差的平方和的平方根](../../figures/zh-cn_formulaimage_0000002518441828.png)
 
 - ∞范数
 
-    ![](../../figures/zh-cn_formulaimage_0000002518441830.png)
+    ![差向量的最大范数取对应元素绝对差的最大值](../../figures/zh-cn_formulaimage_0000002518441830.png)
 
 函数接口声明如下：
 
@@ -1690,11 +1905,11 @@ L2 = 12.88
 
     HmppResult HMPPS\_NormDiff\_L2\_16s32s\_S\(const int16\_t\* src1, const int16\_t\* src2, int32\_t len, int32\_t\* norm, double scale\);
 
-- **有缩放的L2Sqr范数**
+- **有缩放的L2Sqr范数：**
 
     HmppResult HMPPS\_NormDiff\_L2Sqr\_16s64s\_S\(const int16\_t\* src1, const int16\_t\* src2, int32\_t len, int64\_t\* norm, double scale\);
 
-- **无穷范数**
+- **无穷范数：**
 
     HmppResult HMPPS\_NormDiff\_Inf\_32f\(const float\* src1, const float\* src2, int32\_t len, float\* norm\);
 
@@ -1706,7 +1921,7 @@ L2 = 12.88
 
     HmppResult HMPPS\_NormDiff\_Inf\_64fc64f\(const Hmpp64fc\* src1, const Hmpp64fc\* src2, int32\_t len, double\* norm\);
 
-- **有缩放的无穷范数**
+- **有缩放的无穷范数：**
 
     HmppResult HMPPS\_NormDiff\_Inf\_16s32s\_S\(const int16\_t\* src1, const int16\_t\* src2, int32\_t len, int32\_t\* norm, double scale\);
 
@@ -1736,36 +1951,47 @@ L2 = 12.88
 **示例**
 
 ```c
+// 分别用三种范数度量两个向量之差。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
-void NormDiffExample(void) {
-  float src1[BUFFER_SIZE_T] = {3, 0, 2, -8, 3, 1, 7, 5, -2, 1};
-  float src2[BUFFER_SIZE_T] = {1, -7, 3, 7, 8, 2, 4, -8, 5, 5};
-  float norm1[1];
-  float norm2[1];
-  float norm3[1];
-  HmppResult sign1, sign2, sign3;
+void NormDiffExample(void)
+{
+    float src1[BUFFER_SIZE_T] = {3, 0, 2, -8, 3, 1, 7, 5, -2, 1};
+    float src2[BUFFER_SIZE_T] = {1, -7, 3, 7, 8, 2, 4, -8, 5, 5};
+    float norm1[1];
+    float norm2[1];
+    float norm3[1];
+    HmppResult sign1, sign2, sign3;
 
-  sign1 = HMPPS_NormDiff_Inf_32f(src1, src2, BUFFER_SIZE_T, norm1);
-  printf("NormDiffInf: result = %d\n", sign1);
-  if (sign1 != HMPP_STS_NO_ERR) {
-    return;
-  }
-  printf("Inf = %.2f\n", norm1[0]);
+    sign1 = HMPPS_NormDiff_Inf_32f(src1, src2, BUFFER_SIZE_T, norm1);
+    printf("NormDiffInf: result = %d\n", sign1);
+    if (sign1 != HMPP_STS_NO_ERR) {
+        return;
+    }
+    printf("Inf = %.2f\n", norm1[0]);
 
-  sign2 = HMPPS_NormDiff_L1_32f(src1, src2, BUFFER_SIZE_T, norm2);
-  printf("NormDiffL1: result = %d\n", sign2);
-  if (sign2 != HMPP_STS_NO_ERR) {
-    return;
-  }
-  printf("L1 = %.2f\n", norm2[0]);
+    sign2 = HMPPS_NormDiff_L1_32f(src1, src2, BUFFER_SIZE_T, norm2);
+    printf("NormDiffL1: result = %d\n", sign2);
+    if (sign2 != HMPP_STS_NO_ERR) {
+        return;
+    }
+    printf("L1 = %.2f\n", norm2[0]);
 
-  sign3 = HMPPS_NormDiff_L2_32f(src1, src2, BUFFER_SIZE_T, norm3);
-  printf("NormDiffL2: result = %d\n", sign3);
-  if (sign3 != HMPP_STS_NO_ERR) {
-    return;
-  }
-  printf("L2 = %.2f\n", norm3[0]);
-  printf("\n");
+    sign3 = HMPPS_NormDiff_L2_32f(src1, src2, BUFFER_SIZE_T, norm3);
+    printf("NormDiffL2: result = %d\n", sign3);
+    if (sign3 != HMPP_STS_NO_ERR) {
+        return;
+    }
+    printf("L2 = %.2f\n", norm3[0]);
+    printf("\n");
+}
+
+int main(void)
+{
+    NormDiffExample();
+    return 0;
 }
 ```
 
@@ -1799,12 +2025,12 @@ HmppResult HMPPS\_Pwelch\_64fc\(const Hmpp64fc\* src, const double\* window, dou
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
 |src|指向保存源信号向量的数组。|非空|输入|
-|window|指向保存窗向量的数组。|可以为空。为空时默认为全为1，长度为windowLen。|输入|
-|dst|功率谱密度的估计数组。|非空|输出|
-|overlap|相邻两段数据之间的重叠部分占window长度的比例。|(0,0.95]|输入|
-|nfft|FFT点数。|[INT_MIN,windowLen]，小于零时默认为windowLen。|输入|
-|len|源信号向量长度。|(0,INT_MAX]|输入|
-|windowLen|窗向量长度。|(0,len]|输入|
+|window|指向保存窗向量的数组。|可以为空（为空时默认为全为1，长度为windowLen）|输入|
+|dst|接收功率谱密度估计值的数组。设 N 为实际 FFT 点数。|非空。实数输入至少分配 ⌊N/2⌋ + 1 个元素，复数输入至少分配 N 个元素|输出|
+|overLap|相邻两段数据之间的重叠部分占window长度的比例。|大于 0 且不超过 0.95，向上取整后的重叠样本数 ceil(windowLen × overLap) 必须小于 windowLen|输入|
+|nfft|FFT点数。|[INT_MIN,windowLen]（小于或等于零时默认为windowLen）|输入|
+|len|源信号向量长度。|[1, INT_MAX / 2]|输入|
+|windowLen|窗向量长度。|不超过 len 的正整数。32f、32fc 上限为 INT_MAX / 8，64f、64fc 上限为 INT_MAX / 16|输入|
 
 **返回值**
 
@@ -1816,12 +2042,16 @@ HmppResult HMPPS\_Pwelch\_64fc\(const Hmpp64fc\* src, const double\* window, dou
 |错误码|描述|
 |--|--|
 |HMPP_STS_NULL_PTR_ERR|src、dst这两个入参中存在空指针。|
-|HMPP_STS_SIZE_ERR|len小于或等于0。|
-|HMPP_SYS_MALLOC_FAILED|函数执行中出现malloc失败。|
+|HMPP_STS_SIZE_ERR|len、windowLen 或 overLap 超出上述范围，或 nfft 大于 windowLen。|
+|HMPP_STS_MALLOC_FAILED|函数执行中出现malloc失败。|
 
 **示例**
 
 ```c
+// 分段加窗估计功率谱密度，NFFT 指定变换长度，WINDOWLEN 指定窗口长度。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define  BUFFER_SIZE_T 5
 #define  NFFT 2
 #define  WINDOWLEN 2
@@ -1831,22 +2061,28 @@ void PwelchExample()
     float src[BUFFER_SIZE_T] = {1, 2.5, 3.3, 1, 5};
     float window[2] = {1,1};
     float dst[BUFFER_SIZE_T];
-    HMPPS_Zero_32f(dst, BUFFER_SIZE_T); // 数组初始化，将dst所有元素初始化为0.
-    HmppResult result = HMPPS_Pwelch_32f(src, window, dst, BUFFER_SIZE_T, OVERLAP, WINDOWLEN, NFFT);
+    HMPPS_Zero_32f(dst, BUFFER_SIZE_T); // 数组初始化，将dst所有元素初始化为0。
+    HmppResult result = HMPPS_Pwelch_32f(src, window, dst, BUFFER_SIZE_T, OVERLAP, NFFT, WINDOWLEN);
     if (result == HMPP_STS_NO_ERR) {
         printf("dst = ");
-        for (int32_t i = 0; i < (NFFT + 1) / 2; i++) {
+        for (int32_t i = 0; i < NFFT / 2 + 1; i++) {
             printf("%.2f ", dst[i]);
         }
         printf("\n");
     }
+}
+
+int main(void)
+{
+    PwelchExample();
+    return 0;
 }
 ```
 
 运行结果：
 
 ```text
-dst = 0.97 0.18
+dst = 2.00 0.48
 ```
 
 ## StdDev
@@ -1855,7 +2091,7 @@ dst = 0.97 0.18
 
 计算公式为：
 
-![](../../figures/zh-cn_formulaimage_0000002549921541.png)
+![样本标准差由各元素与样本均值的差平方和除以 len−1 后开方得到](../../figures/zh-cn_formulaimage_0000002549921541.png)
 
 函数接口声明如下：
 
@@ -1878,7 +2114,7 @@ dst = 0.97 0.18
 |src|指向源向量的指针。|非空|输入|
 |len|向量长度。|(0,INT_MAX]|输入|
 |stdDev|指向标准差的指针。|非空|输出|
-|hint|算法策略。定义在枚举类型HmppHintAlgorithm中，请参见枚举类型。|枚举体HmppHintAlgorithm元素：HMPP_ALGHINT_NONEHMPP_ALGHINT_FASTHMPP_ALGHINT_ACCURATE|输入|
+|hint|算法策略。定义在枚举类型HmppHintAlgorithm中，请参见[枚举类型](../common.md#枚举类型)。|枚举体HmppHintAlgorithm元素：HMPP_ALGHINT_NONE、HMPP_ALGHINT_FAST、HMPP_ALGHINT_ACCURATE|输入|
 |scale|缩放因子。|(0,INF)且输入为2<sup>n</sup>|输入|
 
 **返回值**
@@ -1897,20 +2133,30 @@ dst = 0.97 0.18
 **示例**
 
 ```c
+// 用标量 stdDev 接收向量的标准差。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void StdDevExample(void)
 {
     float src[BUFFER_SIZE_T] = {4.58, 0.98, 4.30, 8.03, 11.19, 8.41, 4.55, 9.90, 0.14, 9.59};
-    float dst;
+    float stdDev;
     HmppHintAlgorithm hint = HMPP_ALGHINT_NONE;
 
-    HmppResult result = HMPPS_StdDev_32f(src, BUFFER_SIZE_T, &dst, hint);
+    HmppResult result = HMPPS_StdDev_32f(src, BUFFER_SIZE_T, &stdDev, hint);
     printf("stdDev: result = %d ", result);
     if (result != HMPP_STS_NO_ERR) {
         return;
     }
-    printf("stdDev = %.2f\n", dst);
+    printf("stdDev = %.2f\n", stdDev);
+}
+
+int main(void)
+{
+    StdDevExample();
+    return 0;
 }
 ```
 
@@ -1922,7 +2168,7 @@ stdDev: result = 0 stdDev = 3.82
 
 ## Sum
 
-计算向量中所有元素之和。计算公式为：![](../../figures/zh-cn_formulaimage_0000002518281904.png)。
+计算向量中所有元素之和。计算公式为：![对从下标 0 至 len−1 的输入元素求和](../../figures/zh-cn_formulaimage_0000002518281904.png)。
 
 函数接口声明如下：
 
@@ -1956,7 +2202,7 @@ stdDev: result = 0 stdDev = 3.82
 |len|向量长度。|(0,INT_MAX]|输入|
 |sum|指向向量和的指针。|非空|输出|
 |scale|缩放因子。|(0,INF)且输入为2<sup>n</sup>|输入|
-|hint|算法策略。定义在枚举类型HmppHintAlgorithm中，请参见枚举类型。|枚举体HmppHintAlgorithm元素：HMPP_ALGHINT_NONEHMPP_ALGHINT_FASTHMPP_ALGHINT_ACCURATE|输入|
+|hint|算法策略。定义在枚举类型HmppHintAlgorithm中，请参见[枚举类型](../common.md#枚举类型)。|枚举体HmppHintAlgorithm元素：HMPP_ALGHINT_NONE、HMPP_ALGHINT_FAST、HMPP_ALGHINT_ACCURATE|输入|
 
 **返回值**
 
@@ -1974,6 +2220,10 @@ stdDev: result = 0 stdDev = 3.82
 **示例**
 
 ```c
+// 将所有输入元素累加为一个标量。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void SumExample(void)
@@ -1989,6 +2239,12 @@ void SumExample(void)
     }
     printf("sum = %.2f\n", sum);
 }
+
+int main(void)
+{
+    SumExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -2001,7 +2257,7 @@ sum: result = 0 sum = 65.81
 
 计算向量中所有元素的自然对数之和。
 
-计算公式为：![](../../figures/zh-cn_formulaimage_0000002549921641.png)。
+计算公式为：![对所有输入元素的自然对数求和](../../figures/zh-cn_formulaimage_0000002549921641.png)。
 
 函数接口声明如下：
 
@@ -2042,32 +2298,44 @@ sum: result = 0 sum = 65.81
 **示例**
 
 ```c
+// 对各正数取自然对数，将结果累加到 sum。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define  BUFFER_SIZE_T 10
 
 void SumLnExample(void)
 {
-    float src[BUFFER_SIZE_T] = {11.44, 0.07, 10.23, 8.78, 0.30, 1.72, 1.37, 3.39, 7.37, 7.40};
-    float dst = 0.00;  
+    float src[BUFFER_SIZE_T] = {11.44, 1.07, 10.23, 8.78, 1.30, 1.72, 1.37, 3.39, 7.37, 7.40};
+    float sum = 0.00;
 
-    HmppResult result = HMPPS_SumLn_32f(src, BUFFER_SIZE_T, &dst);
+    HmppResult result = HMPPS_SumLn_32f(src, BUFFER_SIZE_T, &sum);
     printf("result = %d\n", result);
     if (result != HMPP_STS_NO_ERR) {
         return;
     }
-    printf("dst = %.2f \n", dst);
+    printf("sum = %.2f \n", sum);
 } 
+
+int main(void)
+{
+    SumLnExample();
+    return 0;
+}
 ```
 
 运行结果：
 
 ```text
 result = 0
-dst = 5954088960.00
+sum = 13.34
 ```
+
+输出说明：sum 是输入向量各元素的自然对数之和。本例输入均大于 1。2.6.3 版本处理介于 0 和 1 之间的正数时可能返回错误的数值，即使返回码为 HMPP_STS_NO_ERR。
 
 ## TopK
 
-输出源向量最大K个值及其索引。如果源向量中有相同值，则非HMPP\_TOPK\_RADIX算法计算这些相同值所对应的索引不排序，即非HMPP\_TOPK\_RADIX算法是不稳定的，TopK计算后的索引顺序与计算之前的顺序可能不同。
+返回源向量中最大的 K 个值及其索引。使用 HMPP_TOPK_RADIX 以外的算法时，相同值的索引顺序可能发生变化。
 
 该函数调用流程如下：
 
@@ -2089,7 +2357,7 @@ dst = 5954088960.00
 
     HmppResult HMPPS\_TopK\_32f\(const float \*src, int32\_t srcIndex, int32\_t srcStride, int32\_t srcLen, float \*dstValue, int32\_t \*dstIndex, int32\_t dstLen, HmppTopKMode hint, uint8\_t \*buffer\);
 
-- **释放内存操作**：
+- **释放内存操作：**
 
     HmppResult HMPPS\_TopKRelease\(uint8\_t \*buffer\);
 
@@ -2098,9 +2366,9 @@ dst = 5954088960.00
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
 |src|指向源向量的指针。|非空|输入|
-|srcIndex|起始索引（pSrc[0]的索引）。|[0, INT_MAX - srcLen)|输入|
-|srcStride|源向量中元素之间的跨度|(0, INT_MAX]|输入|
-|srcLen|源向量中的元素长度。|(0, INT_MAX]|输入|
+|srcIndex|起始索引（src[0]的索引）。|[0, INT32_MAX - srcLen]|输入|
+|srcStride|源向量中元素之间的跨度，单位为字节。连续存放的 int32_t 或 float 元素跨度为 4 字节。取 8 字节时每隔一个元素取样，索引按取样顺序计算。|(0, INT_MAX]|输入|
+|srcLen|源缓冲区的元素数。采样范围按 srcLen × sizeof(元素类型) 字节计算。|(0, INT_MAX]|输入|
 |dstValue|指向值目标向量的指针。|非空|输出|
 |dstIndex|指向值索引目标向量的指针。|非空|输出|
 |dstLen|目标向量中的元素长度。|(0, INT_MAX]|输入|
@@ -2119,7 +2387,8 @@ dst = 5954088960.00
 |--|--|
 |HMPP_STS_NO_ERR|表示没有错误。|
 |HMPP_STS_NULL_PTR_ERR|当任何指定的指针为空时指示错误。|
-|HMPP_STS_SIZE_ERR|当srcLen或者dstLen小于或等于0时指示错误。|
+|HMPP_STS_SIZE_ERR|srcLen 或 dstLen 不为正，srcIndex 为负，或 srcLen 与 srcIndex 的和超过 INT32_MAX。|
+|HMPP_STS_STEP_ERR|计算时 srcStride 小于或等于 0。|
 |HMPP_STS_BAD_ARG_ERR|指示hint数值不支持时错误。|
 |HMPP_STS_OVERFLOW|指示计算溢出时错误。|
 |HMPP_STS_MALLOC_FAILED|Init函数中进行算法模型所需内存申请失败。|
@@ -2131,11 +2400,16 @@ dst = 5954088960.00
 **示例**
 
 ```c
+// 按指定的字节步长读取整数，从中选取 K 个元素。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define SRC_LEN_S 7
-void TopKExample(void){
+void TopKExample(void)
+{
     int32_t srcLen = SRC_LEN_S;
     int32_t srcIndex = 0;
-    int32_t srcStride = 4;
+    int32_t srcStride = sizeof(int32_t);
     int32_t dstLen = SRC_LEN_S;
     HmppTopKMode hint = HMPP_TOPK_AUTO;
     int32_t src[SRC_LEN_S] = { 7, 1, 11, 0, 2, 5, 16 };
@@ -2165,6 +2439,12 @@ void TopKExample(void){
     }
     printf("\n");
 }
+
+int main(void)
+{
+    TopKExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -2181,19 +2461,19 @@ dstIndex = 6 2 0 5 4 1 3
 
 计算向量跨零次数。
 
-计算模式由参数zcType指定，计算结果保存在pValZC指向的地址中。计算模式包括以下三类：
+计算模式由参数zcType指定，计算结果保存在valZcr指向的地址中。计算模式包括以下三类：
 
-- ZCType = HMPPZCR，计算公式为：
+- zcType = HMPP_ZCR，计算公式为：
 
-    ![](../../figures/zh-cn_formulaimage_0000002518441664.png)
+    ![ZCR 模式统计相邻采样值跨越零点的次数](../../figures/zh-cn_formulaimage_0000002518441664.png)
 
-- ZCType = HMPPZCXor，计算公式为：
+- zcType = HMPP_ZCXOR，计算公式为：
 
-    ![](../../figures/zh-cn_formulaimage_0000002518281756.png)
+    ![ZCXOR 模式对相邻样本的符号位进行异或并累加](../../figures/zh-cn_formulaimage_0000002518281756.png)
 
-- ZCType = HMPPZCC, 计算公式为：
+- zcType = HMPP_ZCC，计算公式为：
 
-    ![](../../figures/zh-cn_formulaimage_0000002518441652.png)
+    ![ZCC 模式将相邻样本符号函数值之差的绝对值累加后除以 2](../../figures/zh-cn_formulaimage_0000002518441652.png)
 
 接口函数的声明如下：
 
@@ -2207,8 +2487,8 @@ HmppResult HMPPS\_ZeroCrossing\_32f\(const float \*src, uint32\_t len, float \*v
 |--|--|--|--|
 |src|指向源向量的指针。|非空|输入|
 |valZcr|指向计算结果的指针。|非空|输出|
-|zcType|跨零计算模式。定义在枚举类型HmppZCType中，请参见枚举类型。|枚举体HmppZCType元素：HMPPZCRHMPPZCXorHMPPZCC|输入|
-|len|向量长度。|正数|输入|
+|zcType|跨零计算模式。定义在枚举类型HmppZCType中，请参见[枚举类型](../common.md#枚举类型)。|枚举体HmppZCType元素：HMPP_ZCR、HMPP_ZCXOR、HMPP_ZCC|输入|
+|len|向量长度。|(0, UINT32_MAX]|输入|
 
 **返回值**
 
@@ -2219,27 +2499,31 @@ HmppResult HMPPS\_ZeroCrossing\_32f\(const float \*src, uint32\_t len, float \*v
 
 |错误码|描述|
 |--|--|
-|HMPP_STS_NULL_PTR_ERR|src、valZCR这两个入参中存在空指针。|
+|HMPP_STS_NULL_PTR_ERR|src、valZcr这两个入参中存在空指针。|
 |HMPP_STS_SIZE_ERR|len为0。|
 |HMPP_STS_RANGE_ERR|zcType为无效数值。|
 
-**注意事项**
+**注意**
 
 调用函数时，注意len的数值类型为无符号型，不能误传负数。
 
 **示例**
 
 ```c
+// 按指定的过零模式统计相邻样本的符号变化。
+#include <stdint.h>
+#include <stdio.h>
+#include "hmpp.h"
 #define BUFFER_SIZE_T 10
 
 void ZeroCrossingExample(void)
 {
     float src[BUFFER_SIZE_T] = {1.64, 1.63, -1.09, 0.71, -3.20, -0.43, 0.41, -4.83, 5.36, -4.40};
     float valZCR[BUFFER_SIZE_T];
-    (void)HMPPS_Zero_32f(valZCR, BUFFER_SIZE_T); // 数组初始化，将valZCR所有元素初始化为0.
+    (void)HMPPS_Zero_32f(valZCR, BUFFER_SIZE_T); // 数组初始化，将valZCR所有元素初始化为0。
     HmppZCType HmppZCR = HMPP_ZCR;
 
-    HmppResult result = HMPPS_ZeroCrossing_32f(src, 10, valZCR, HmppZCR);
+    HmppResult result = HMPPS_ZeroCrossing_32f(src, BUFFER_SIZE_T, valZCR, HmppZCR);
     printf("result = %d.\n", result);
     if (result != HMPP_STS_NO_ERR) {
         return;
@@ -2250,6 +2534,12 @@ void ZeroCrossingExample(void)
     }
     printf("\n");
 }
+
+int main(void)
+{
+    ZeroCrossingExample();
+    return 0;
+}
 ```
 
 运行结果：
@@ -2258,3 +2548,9 @@ void ZeroCrossingExample(void)
 result = 0.
 valZCR = 7.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00
 ```
+
+## 修订记录
+
+| 文档版本 | 发布日期 | 修改说明 |
+| --- | --- | --- |
+| 01 | 2026-12-30 | 第一次正式发布。 |

@@ -1,0 +1,580 @@
+diff --git a/source/Lib/CommonLib/InterpolationFilter.cpp b/source/Lib/CommonLib/InterpolationFilter.cpp
+index 09bd353..bb05c76 100644
+--- a/source/Lib/CommonLib/InterpolationFilter.cpp
++++ b/source/Lib/CommonLib/InterpolationFilter.cpp
+@@ -226,6 +226,11 @@ InterpolationFilter::InterpolationFilter()
+   m_filter16xH[1][0] = filterWxH_N4<false, 16>;
+   m_filter16xH[1][1] = filterWxH_N4<true , 16>;
+ 
++  m_filter4x4_KVCL[0]  = filterWxH_N8<false, 4>;
++  m_filter4x4_KVCL[1]  = filterWxH_N8<true , 4>;
++  m_filter16xH_KVCL[0] = filterWxH_N8<false, 16>;
++  m_filter16xH_KVCL[1] = filterWxH_N8<true , 16>;
++
+   m_filterN2_2D = scalarFilterN2_2D;
+ 
+ //  m_weightedTriangleBlk = xWeightedTriangleBlk;
+@@ -692,7 +697,11 @@ void InterpolationFilter::filter4x4( const ComponentID compID, const Pel* src, i
+     const TFilterCoeff* vCoeff = useAltHpelIf ? m_lumaAltHpelIFilter : m_lumaFilter4x4[fracY];
+     const TFilterCoeff* hCoeff = useAltHpelIf ? m_lumaAltHpelIFilter : m_lumaFilter4x4[fracX];
+ 
++#if defined( TARGET_SIMD_ARM ) && ENABLE_SIMD_OPT_MCIF
++    m_filter4x4_KVCL[isLast]( clpRng, src,srcStride,  dst,dstStride, width, height, hCoeff, vCoeff );
++#else
+     m_filter4x4[0][isLast]( clpRng, src,srcStride,  dst,dstStride, width, height, hCoeff, vCoeff );
++#endif
+   }
+   else if( vFilterSize == 4 )
+   {
+@@ -747,7 +756,18 @@ void InterpolationFilter::filter16xH( const ComponentID compID, const Pel* src,
+     const TFilterCoeff* vCoeff = (useAltHpelIf && fracY==8) ? m_lumaAltHpelIFilter : m_lumaFilter[fracY];
+     const TFilterCoeff* hCoeff = (useAltHpelIf && fracX==8) ? m_lumaAltHpelIFilter : m_lumaFilter[fracX];
+ 
++#if defined( TARGET_SIMD_ARM ) && ENABLE_SIMD_OPT_MCIF
++    if( height == 8 || height == 16 )
++    {
++      m_filter16xH_KVCL[isLast]( clpRng, src, srcStride, dst,dstStride, width, height, hCoeff, vCoeff );
++    }
++    else
++    {
++      m_filter16xH[0][isLast]( clpRng, src, srcStride, dst,dstStride, width, height, hCoeff, vCoeff );
++    }
++#else
+     m_filter16xH[0][isLast]( clpRng, src, srcStride, dst,dstStride, width, height, hCoeff, vCoeff );
++#endif
+   }
+   else if( vFilterSize == 4 )
+   {
+diff --git a/source/Lib/CommonLib/InterpolationFilter.h b/source/Lib/CommonLib/InterpolationFilter.h
+index 5e74b8d..c547b61 100644
+--- a/source/Lib/CommonLib/InterpolationFilter.h
++++ b/source/Lib/CommonLib/InterpolationFilter.h
+@@ -113,6 +113,8 @@ public:
+   void( *m_filter4x4 [2][2]   )( const ClpRng& clpRng, Pel const *src, int srcStride, Pel* dst, int dstStride, int width, int height, TFilterCoeff const *coeffH, TFilterCoeff const *coeffV );
+   void( *m_filter8xH [3][2]   )( const ClpRng& clpRng, Pel const *src, int srcStride, Pel* dst, int dstStride, int width, int height, TFilterCoeff const *coeffH, TFilterCoeff const *coeffV );
+   void( *m_filter16xH[3][2]   )( const ClpRng& clpRng, Pel const *src, int srcStride, Pel* dst, int dstStride, int width, int height, TFilterCoeff const *coeffH, TFilterCoeff const *coeffV );
++  void( *m_filter4x4_KVCL [2] )( const ClpRng& clpRng, Pel const *src, int srcStride, Pel* dst, int dstStride, int width, int height, TFilterCoeff const *coeffH, TFilterCoeff const *coeffV );
++  void( *m_filter16xH_KVCL[2] )( const ClpRng& clpRng, Pel const *src, int srcStride, Pel* dst, int dstStride, int width, int height, TFilterCoeff const *coeffH, TFilterCoeff const *coeffV );
+   void (*m_weightedGeoBlk)(const ClpRngs &clpRngs, const CodingUnit& cu, const uint32_t width, const uint32_t height,
+                            const ComponentID compIdx, const uint8_t splitDir, PelUnitBuf &predDst, PelUnitBuf &predSrc0,
+                            PelUnitBuf &predSrc1);
+diff --git a/source/Lib/CommonLib/MCTF.cpp b/source/Lib/CommonLib/MCTF.cpp
+index 3fe21ae..d804e83 100644
+--- a/source/Lib/CommonLib/MCTF.cpp
++++ b/source/Lib/CommonLib/MCTF.cpp
+@@ -554,6 +554,8 @@ MCTF::MCTF( bool enableOpt )
+ {
+   m_motionErrorLumaIntX     = motionErrorLumaInt;
+   m_motionErrorLumaInt8     = motionErrorLumaInt;
++  m_motionErrorLumaInt16x16_KVCL = motionErrorLumaInt;
++  m_motionErrorLumaInt32x32_KVCL = motionErrorLumaInt;
+   m_motionErrorLumaFracX[0] = motionErrorLumaFrac6;
+   m_motionErrorLumaFrac8[0] = motionErrorLumaFrac6;
+   m_motionErrorLumaFracX[1] = motionErrorLumaFrac4;
+@@ -1127,6 +1129,17 @@ int MCTF::motionErrorLuma(const PelStorage &orig,
+     const int  buffStride = buffer.Y().stride;
+     const Pel* buf        = buffer.Y().buf + x + dx + ( y + dy ) * buffStride;
+ 
++#if defined( TARGET_SIMD_ARM ) && ENABLE_SIMD_OPT_MCTF
++    if( w == 16 && h == 16 )
++    {
++      return m_motionErrorLumaInt16x16_KVCL( org, origStride, buf, buffStride, w, h, besterror );
++    }
++    if( w == 32 && h == 32 )
++    {
++      return m_motionErrorLumaInt32x32_KVCL( org, origStride, buf, buffStride, w, h, besterror );
++    }
++#endif
++
+     return m_motionErrorLumaInt8( org, origStride, buf, buffStride, w, h, besterror );
+   }
+   else if( m_lowResFltSearch )
+diff --git a/source/Lib/CommonLib/MCTF.h b/source/Lib/CommonLib/MCTF.h
+index 045d5f8..95fa651 100644
+--- a/source/Lib/CommonLib/MCTF.h
++++ b/source/Lib/CommonLib/MCTF.h
+@@ -159,6 +159,8 @@ public:
+ 
+   int ( *m_motionErrorLumaIntX )( const Pel* org, const ptrdiff_t origStride, const Pel* buf, const ptrdiff_t buffStride, const int w, const int h, const int besterror );
+   int ( *m_motionErrorLumaInt8 )( const Pel* org, const ptrdiff_t origStride, const Pel* buf, const ptrdiff_t buffStride, const int w, const int h, const int besterror );
++  int ( *m_motionErrorLumaInt16x16_KVCL )( const Pel* org, const ptrdiff_t origStride, const Pel* buf, const ptrdiff_t buffStride, const int w, const int h, const int besterror );
++  int ( *m_motionErrorLumaInt32x32_KVCL )( const Pel* org, const ptrdiff_t origStride, const Pel* buf, const ptrdiff_t buffStride, const int w, const int h, const int besterror );
+ 
+   int ( *m_motionErrorLumaFracX[2] )( const Pel* org, const ptrdiff_t origStride, const Pel* buf, const ptrdiff_t buffStride, const int w, const int h, const int16_t* xFilter, const int16_t* yFilter, const int bitDepth, const int besterror );
+   int ( *m_motionErrorLumaFrac8[2] )( const Pel* org, const ptrdiff_t origStride, const Pel* buf, const ptrdiff_t buffStride, const int w, const int h, const int16_t* xFilter, const int16_t* yFilter, const int bitDepth, const int besterror );
+diff --git a/source/Lib/CommonLib/arm/neon/InterpolationFilter_neon.cpp b/source/Lib/CommonLib/arm/neon/InterpolationFilter_neon.cpp
+index 464d6c0..cb92de8 100644
+--- a/source/Lib/CommonLib/arm/neon/InterpolationFilter_neon.cpp
++++ b/source/Lib/CommonLib/arm/neon/InterpolationFilter_neon.cpp
+@@ -57,6 +57,8 @@ POSSIBILITY OF SUCH DAMAGE.
+ #include "reverse_neon.h"
+ #include "sum_neon.h"
+ 
++#include <kvcl.h>
++
+ //! \ingroup CommonLib
+ //! \{
+ 
+@@ -1941,6 +1943,34 @@ void xWeightedGeoBlk_neon( const ClpRngs& clpRngs, const CodingUnit& cu, const u
+   }
+ }
+ 
++// kvcl (VVC) luma interpolation entry points. The block size is fixed by the
++// calling code, so the kernels do not need to check it internally.
++template<bool isLast>
++static void simdFilter4x4_N6_KVCL( const ClpRng& clpRng, Pel const* src, int srcStride, Pel* dst, int dstStride,
++                                   int width, int height, TFilterCoeff const* coeffH, TFilterCoeff const* coeffV )
++{
++  CHECKD( width != 4 || height != 4, "Block size must be 4x4" );
++
++  KvclVvcSimdFilter4x4_N6( src, srcStride, dst, dstStride, coeffH, coeffV, clpRng.bd, isLast );
++}
++
++template<bool isLast>
++static void simdFilter16xH_N8_KVCL( const ClpRng& clpRng, Pel const* src, int srcStride, Pel* dst, int dstStride,
++                                    int width, int height, TFilterCoeff const* coeffH, TFilterCoeff const* coeffV )
++{
++  CHECKD( width != 16, "Width must be 16" );
++
++  if( height == 8 )
++  {
++    KvclVvcSimdFilter16x8_N8( src, srcStride, dst, dstStride, coeffH, coeffV, clpRng.bd, isLast );
++  }
++  else
++  {
++    CHECKD( height != 16, "Height must be 8 or 16" );
++    KvclVvcSimdFilter16x16_N8( src, srcStride, dst, dstStride, coeffH, coeffV, clpRng.bd, isLast );
++  }
++}
++
+ template<>
+ void InterpolationFilter::_initInterpolationFilterARM<NEON>()
+ {
+@@ -1949,6 +1979,9 @@ void InterpolationFilter::_initInterpolationFilterARM<NEON>()
+   m_filter4x4[1][0] = simdFilter4x4_N4_neon<false>;
+   m_filter4x4[1][1] = simdFilter4x4_N4_neon<true>;
+ 
++  m_filter4x4_KVCL[0] = simdFilter4x4_N6_KVCL<false>;
++  m_filter4x4_KVCL[1] = simdFilter4x4_N6_KVCL<true>;
++
+   m_filter8xH[0][0] = simdFilter8xH_N8_neon<false>;
+   m_filter8xH[0][1] = simdFilter8xH_N8_neon<true>;
+   m_filter8xH[1][0] = simdFilter8xH_N4_neon<false>;
+@@ -1959,6 +1992,9 @@ void InterpolationFilter::_initInterpolationFilterARM<NEON>()
+   m_filter16xH[1][0] = simdFilter16xH_N4_neon<false>;
+   m_filter16xH[1][1] = simdFilter16xH_N4_neon<true>;
+ 
++  m_filter16xH_KVCL[0] = simdFilter16xH_N8_KVCL<false>;
++  m_filter16xH_KVCL[1] = simdFilter16xH_N8_KVCL<true>;
++
+   m_filterN2_2D = simdInterpolateN2_2D_neon;
+ 
+   m_filterHor[0][0][0] = simdFilter_neon<8, false, false, false>;
+diff --git a/source/Lib/CommonLib/arm/neon/MCTF_neon.cpp b/source/Lib/CommonLib/arm/neon/MCTF_neon.cpp
+index c6a7634..c6f8d62 100644
+--- a/source/Lib/CommonLib/arm/neon/MCTF_neon.cpp
++++ b/source/Lib/CommonLib/arm/neon/MCTF_neon.cpp
+@@ -53,6 +53,8 @@ POSSIBILITY OF SUCH DAMAGE.
+ #include <arm_neon.h>
+ #include <math.h>
+ 
++#include <kvcl.h>
++
+ //! \ingroup CommonLib
+ //! \{
+ 
+@@ -1211,11 +1213,31 @@ void applyFrac6Tap_4x_neon( const Pel* org, const ptrdiff_t origStride, Pel* dst
+   }
+ }
+ 
++// kvcl (VVC) integer motion error entry points. The block size is fixed by the
++// calling code, so the kernels do not need to check it internally.
++static int motionErrorLumaInt16x16_KVCL( const Pel* org, const ptrdiff_t origStride, const Pel* buf,
++                                         const ptrdiff_t buffStride, const int w, const int h, const int besterror )
++{
++  CHECKD( w != 16 || h != 16, "Block size must be 16x16" );
++
++  return KvclVvcMotionErrorLumaInt16x16( org, origStride, buf, buffStride, besterror );
++}
++
++static int motionErrorLumaInt32x32_KVCL( const Pel* org, const ptrdiff_t origStride, const Pel* buf,
++                                         const ptrdiff_t buffStride, const int w, const int h, const int besterror )
++{
++  CHECKD( w != 32 || h != 32, "Block size must be 32x32" );
++
++  return KvclVvcMotionErrorLumaInt32x32( org, origStride, buf, buffStride, besterror );
++}
++
+ template<>
+ void MCTF::_initMCTF_ARM<NEON>()
+ {
+   m_motionErrorLumaFrac8[1] = motionErrorLumaFrac_loRes_neon;
+   m_motionErrorLumaInt8     = motionErrorLumaInt_neon;
++  m_motionErrorLumaInt16x16_KVCL = motionErrorLumaInt16x16_KVCL;
++  m_motionErrorLumaInt32x32_KVCL = motionErrorLumaInt32x32_KVCL;
+   m_applyPlanarCorrection   = applyPlanarCorrection_neon;
+   m_applyBlock              = applyBlock_neon;
+   m_applyFrac[0][0]         = applyFrac6Tap_8x_neon;
+diff --git a/source/Lib/vvenc/CMakeLists.txt b/source/Lib/vvenc/CMakeLists.txt
+index 5a8f4a0..c42ef27 100644
+--- a/source/Lib/vvenc/CMakeLists.txt
++++ b/source/Lib/vvenc/CMakeLists.txt
+@@ -82,6 +82,10 @@ include_directories( $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../../../incl
+ include_directories( . .. ../DecoderLib ../EncoderLib ../CommonLib ../CommonLib/x86 ../CommonLib/arm ../apputils )
+ include_directories( SYSTEM ../../../thirdparty )
+ 
++# kvcl external library
++set( KVCL_ROOT /path/to/kvcl )
++find_library( KVCL_LIBRARY NAMES libkvcl.a kvcl PATHS ${KVCL_ROOT}/lib REQUIRED )
++
+ # set common warning flags
+ add_compile_options( "$<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>>:-Wall;-Wno-deprecated-register;-Wno-unused-const-variable;-Wno-unknown-attributes>" )
+ add_compile_options( "$<$<CXX_COMPILER_ID:GNU>:-Wall;-Wno-unused-function;;-Wno-unused-variable;-Wno-sign-compare;-fdiagnostics-show-option;-Wno-ignored-attributes>" )
+@@ -176,6 +180,7 @@ if( VVENC_ENABLE_ARM_SIMD )
+   set_target_properties( ${LIB_NAME}_arm_simd PROPERTIES FOLDER lib )
+ 
+   target_include_directories( ${LIB_NAME}_arm_simd PRIVATE $<$<TARGET_EXISTS:nlohmann_json::nlohmann_json>:$<TARGET_PROPERTY:nlohmann_json::nlohmann_json,INTERFACE_INCLUDE_DIRECTORIES>> )
++  target_include_directories( ${LIB_NAME}_arm_simd PRIVATE ${KVCL_ROOT}/include )
+   target_compile_options( ${LIB_NAME}_arm_simd PRIVATE $<$<TARGET_EXISTS:nlohmann_json::nlohmann_json>:$<TARGET_PROPERTY:nlohmann_json::nlohmann_json,INTERFACE_COMPILE_OPTIONS>> )
+   target_compile_definitions( ${LIB_NAME}_arm_simd PRIVATE $<$<TARGET_EXISTS:nlohmann_json::nlohmann_json>:$<TARGET_PROPERTY:nlohmann_json::nlohmann_json,INTERFACE_COMPILE_DEFINITIONS>> )
+ endif()
+@@ -190,6 +195,7 @@ add_library( ${LIB_NAME} ${SRC_FILES} $<$<TARGET_EXISTS:${LIB_NAME}_x86_simd>:$<
+ target_compile_definitions( ${LIB_NAME} PUBLIC $<$<STREQUAL:$<TARGET_PROPERTY:${LIB_NAME},TYPE>,SHARED_LIBRARY>:${LIB_NAME_UC}_DYN_LINK> )
+ 
+ target_include_directories( ${LIB_NAME} SYSTEM INTERFACE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../../../include> $<BUILD_INTERFACE:${CMAKE_BINARY_DIR}> )
++target_include_directories( ${LIB_NAME} PUBLIC ${KVCL_ROOT}/include )
+ 
+ if( CMAKE_COMPILER_IS_GNUCC AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 7.0 )
+   target_compile_options( ${LIB_NAME} PRIVATE $<$<CXX_COMPILER_ID:GNU>: -Wno-array-bounds> )
+@@ -200,9 +206,9 @@ target_compile_options( ${LIB_NAME} PRIVATE $<$<TARGET_EXISTS:nlohmann_json::nlo
+ target_compile_definitions( ${LIB_NAME} PRIVATE $<$<TARGET_EXISTS:nlohmann_json::nlohmann_json>:$<TARGET_PROPERTY:nlohmann_json::nlohmann_json,INTERFACE_COMPILE_DEFINITIONS>> )
+ 
+ if( TARGET INTEL_ITT)
+-  target_link_libraries( ${LIB_NAME} PRIVATE INTEL_ITT Threads::Threads )
++  target_link_libraries( ${LIB_NAME} PRIVATE INTEL_ITT Threads::Threads ${KVCL_LIBRARY} )
+ else()
+-  target_link_libraries( ${LIB_NAME} PRIVATE Threads::Threads )
++  target_link_libraries( ${LIB_NAME} PRIVATE Threads::Threads ${KVCL_LIBRARY} )
+ endif()
+ 
+ if( CMAKE_USE_PTHREADS_INIT )
+diff --git a/test/vvenc_unit_test/vvenc_unit_test.cpp b/test/vvenc_unit_test/vvenc_unit_test.cpp
+index 4a50811..b8bfc84 100644
+--- a/test/vvenc_unit_test/vvenc_unit_test.cpp
++++ b/test/vvenc_unit_test/vvenc_unit_test.cpp
+@@ -46,6 +46,7 @@ POSSIBILITY OF SUCH DAMAGE.
+   \brief   This vvenclibtest.cpp file contains the main entry point of the test application.
+ */
+ 
++#include <chrono>
+ #include <cmath>
+ #include <iostream>
+ #include <limits.h>
+@@ -72,6 +73,7 @@ using namespace vvenc;
+ namespace po = apputils::program_options;
+ 
+ #define NUM_CASES 100
++#define KVCL_ITERATIONS 20000
+ 
+ static bool g_fastUnitTest = false;
+ 
+@@ -944,6 +946,90 @@ static bool check_motionErrorLumaInt8( MCTF* ref, MCTF* opt, unsigned num_cases,
+   return true;
+ }
+ 
++static bool check_KVCL_motionErrorLumaInt8( MCTF* opt, unsigned num_cases, int w, int h, unsigned iterations )
++{
++  const bool is16x16 = w == 16 && h == 16;
++  CHECKD( !is16x16 && !( w == 32 && h == 32 ), "Block size must be 16x16 or 32x32" );
++
++  const char* kvcl_name = is16x16 ? "KvclVvcMotionErrorLumaInt16x16" : "KvclVvcMotionErrorLumaInt32x32";
++  printf( "Testing %s w=%d h=%d\n", kvcl_name, w, h );
++
++  InputGenerator<TCoeff> g{ 10 };
++  DimensionGenerator rng;
++
++  // vvenc allocates picture buffers through xMalloc(), i.e. 32-byte aligned
++  // (MEMORY_ALIGN_DEF_SIZE), and MCTF blocks start on 16-sample boundaries, so
++  // the kernels see 32-byte aligned rows in production. Reproduce that here:
++  // with a plain std::vector (16-byte alignment) the 256-bit SVE loads straddle
++  // cache lines half of the time and the measurement is skewed.
++  std::vector<Pel> orgMem( 128 * 128 + 16 );
++  std::vector<Pel> bufMem( 128 * 128 + 16 );
++  Pel* org = (Pel*) ( ( (uintptr_t) orgMem.data() + 31 ) & ~(uintptr_t) 31 );
++  Pel* buf = (Pel*) ( ( (uintptr_t) bufMem.data() + 31 ) & ~(uintptr_t) 31 );
++
++  bool passed = true;
++
++  for( unsigned i = 0; i < num_cases; ++i )
++  {
++    unsigned orgStride = rng.get( w, 128 );
++    unsigned bufStride = rng.get( w, 128 );
++    unsigned besterror = INT_MAX;
++
++    std::generate( org, org + 128 * 128, g );
++    std::generate( buf, buf + 128 * 128, g );
++
++    const int error_ref = opt->m_motionErrorLumaInt8( org, orgStride, buf, bufStride, w, h, besterror );
++    const int error_kvcl =
++        ( is16x16 ? opt->m_motionErrorLumaInt16x16_KVCL : opt->m_motionErrorLumaInt32x32_KVCL )(
++            org, orgStride, buf, bufStride, w, h, besterror );
++
++    passed = compare_value( kvcl_name, error_ref, error_kvcl ) && passed;
++  }
++
++  // Timing with fixed strides.
++  const unsigned tStride = w;
++
++  int ( *ref_fn )( const Pel*, const ptrdiff_t, const Pel*, const ptrdiff_t, const int, const int, const int ) =
++      opt->m_motionErrorLumaInt8;
++  int ( *kvcl_fn )( const Pel*, const ptrdiff_t, const Pel*, const ptrdiff_t, const int, const int, const int ) =
++      is16x16 ? opt->m_motionErrorLumaInt16x16_KVCL : opt->m_motionErrorLumaInt32x32_KVCL;
++
++  std::generate( org, org + 128 * 128, g );
++  std::generate( buf, buf + 128 * 128, g );
++
++  long long checksum_ref  = 0;
++  long long checksum_kvcl = 0;
++
++  // Best of several rounds, see the interpolation filter timing above.
++  const unsigned rounds = 5;
++  const unsigned mctf_iterations = iterations * 10;
++  double ref_ns         = 1e18;
++  double kvcl_ns        = 1e18;
++
++  for( unsigned r = 0; r < rounds; r++ )
++  {
++    auto t0 = std::chrono::high_resolution_clock::now();
++    for( unsigned i = 0; i < mctf_iterations; i++ )
++    {
++      checksum_ref += ref_fn( org, tStride, buf, tStride, w, h, INT_MAX );
++    }
++    auto t1 = std::chrono::high_resolution_clock::now();
++    for( unsigned i = 0; i < mctf_iterations; i++ )
++    {
++      checksum_kvcl += kvcl_fn( org, tStride, buf, tStride, w, h, INT_MAX );
++    }
++    auto t2 = std::chrono::high_resolution_clock::now();
++
++    ref_ns  = std::min( ref_ns, std::chrono::duration<double, std::nano>( t1 - t0 ).count() / mctf_iterations );
++    kvcl_ns = std::min( kvcl_ns, std::chrono::duration<double, std::nano>( t2 - t1 ).count() / mctf_iterations );
++  }
++
++  printf( "  %s: vvenc %8.2f ns/call  kvcl %8.2f ns/call  speedup %5.2fx\n", kvcl_name, ref_ns, kvcl_ns,
++          ref_ns / kvcl_ns );
++
++  return passed && checksum_ref == checksum_kvcl;
++}
++
+ static bool test_MCTF()
+ {
+   MCTF ref{ /*enableOpt=*/false };
+@@ -997,6 +1083,22 @@ static bool test_MCTF()
+       passed = check_motionErrorLumaInt8( &ref, &opt, num_cases, w, h ) && passed;
+     }
+   }
++
++  passed = check_KVCL_motionErrorLumaInt8( &opt, num_cases, 16, 16, KVCL_ITERATIONS ) && passed;
++  passed = check_KVCL_motionErrorLumaInt8( &opt, num_cases, 32, 32, KVCL_ITERATIONS ) && passed;
++
++  return passed;
++}
++
++// Only the KVCL motionError kernels, without the rest of the MCTF sub-tests.
++static bool test_KVCL_MCTF()
++{
++  MCTF opt{ /*enableOpt=*/true };
++
++  bool passed = true;
++  passed = check_KVCL_motionErrorLumaInt8( &opt, NUM_CASES, 16, 16, KVCL_ITERATIONS ) && passed;
++  passed = check_KVCL_motionErrorLumaInt8( &opt, NUM_CASES, 32, 32, KVCL_ITERATIONS ) && passed;
++
+   return passed;
+ }
+ #endif
+@@ -1856,6 +1958,143 @@ static bool check_filterWxH_N8( InterpolationFilter* ref, InterpolationFilter* o
+   return passed;
+ }
+ 
++static inline const char* kvcl_filter_name( unsigned width, unsigned height )
++{
++  if( width == 4 )
++  {
++    return "KvclVvcSimdFilter4x4_N6";
++  }
++  return height == 8 ? "KvclVvcSimdFilter16x8_N8" : "KvclVvcSimdFilter16x16_N8";
++}
++
++template<bool isLast, unsigned width, unsigned height>
++static bool check_KVCL_filterWxH_N8( InterpolationFilter* opt, unsigned num_cases, unsigned iterations,
++                                     double& out_ref_ns, double& out_kvcl_ns )
++{
++  static_assert( width == 4 || width == 16, "Width must be either 4 or 16" );
++  static_assert( width != 4 || height == 4, "4-wide blocks are only tested with height 4" );
++  static_assert( width != 16 || height == 8 || height == 16, "16-wide blocks are only tested with heights 8 and 16" );
++
++  DimensionGenerator dim;
++
++  // Max buffer size for src is ( height + 7 ) * srcStride.
++  std::vector<Pel> src( ( MAX_CU_SIZE + 7 ) * ( MAX_CU_SIZE + 7 ) );
++  std::vector<Pel> dst_ref( MAX_CU_SIZE * MAX_CU_SIZE );
++  std::vector<Pel> dst_kvcl( MAX_CU_SIZE * MAX_CU_SIZE );
++
++  bool passed = true;
++
++  // Test 8-bit.
++  for( unsigned bd : { 8 } )
++  {
++    ClpRng clpRng{ ( int )bd };
++
++    InputGenerator<Pel> inp_gen{ bd, /*is_signed=*/false };
++
++    for( unsigned n = 0; n < num_cases; n++ )
++    {
++      unsigned srcStride = dim.get( width + 7, MAX_CU_SIZE ) + 7; // srcStride >= width + 7
++      unsigned dstStride = dim.get( width, MAX_CU_SIZE );
++
++      const TFilterCoeff *pCoeffH, *pCoeffV;
++      if( width == 4 )
++      {
++        unsigned hCoeff_idx = dim.get( 0, LUMA_INTERPOLATION_FILTER_SUB_SAMPLE_POSITIONS - 1 );
++        unsigned vCoeff_idx = dim.get( 0, LUMA_INTERPOLATION_FILTER_SUB_SAMPLE_POSITIONS - 1 );
++        pCoeffH = InterpolationFilter::m_lumaFilter4x4[hCoeff_idx];
++        pCoeffV = InterpolationFilter::m_lumaFilter4x4[vCoeff_idx];
++      }
++      else
++      {
++        unsigned hCoeff_idx = dim.get( 0, LUMA_INTERPOLATION_FILTER_SUB_SAMPLE_POSITIONS );
++        unsigned vCoeff_idx = dim.get( 0, LUMA_INTERPOLATION_FILTER_SUB_SAMPLE_POSITIONS );
++        pCoeffH = hCoeff_idx == LUMA_INTERPOLATION_FILTER_SUB_SAMPLE_POSITIONS
++                      ? InterpolationFilter::m_lumaAltHpelIFilter
++                      : InterpolationFilter::m_lumaFilter[hCoeff_idx];
++        pCoeffV = vCoeff_idx == LUMA_INTERPOLATION_FILTER_SUB_SAMPLE_POSITIONS
++                      ? InterpolationFilter::m_lumaAltHpelIFilter
++                      : InterpolationFilter::m_lumaFilter[vCoeff_idx];
++      }
++
++      // Fill input buffers with unsigned data.
++      std::generate( src.begin(), src.end(), inp_gen );
++
++      // Clear output blocks.
++      std::fill( dst_ref.begin(), dst_ref.end(), 0 );
++      std::fill( dst_kvcl.begin(), dst_kvcl.end(), 0 );
++
++      ptrdiff_t src_offset = 3 * ( 1 + srcStride );
++
++      if( width == 4 )
++      {
++        opt->m_filter4x4[0][isLast]( clpRng, src.data() + src_offset, ( int )srcStride, dst_ref.data(),
++                                     ( int )dstStride, ( int )width, ( int )height, pCoeffH, pCoeffV );
++        opt->m_filter4x4_KVCL[isLast]( clpRng, src.data() + src_offset, ( int )srcStride, dst_kvcl.data(),
++                                       ( int )dstStride, ( int )width, ( int )height, pCoeffH, pCoeffV );
++      }
++      else
++      {
++        opt->m_filter16xH[0][isLast]( clpRng, src.data() + src_offset, ( int )srcStride, dst_ref.data(),
++                                      ( int )dstStride, ( int )width, ( int )height, pCoeffH, pCoeffV );
++        opt->m_filter16xH_KVCL[isLast]( clpRng, src.data() + src_offset, ( int )srcStride, dst_kvcl.data(),
++                                        ( int )dstStride, ( int )width, ( int )height, pCoeffH, pCoeffV );
++      }
++
++      std::ostringstream sstm_subtest;
++      sstm_subtest << kvcl_filter_name( width, height ) << " isLast=" << isLast << " bd=" << bd
++                   << " srcStride=" << srcStride << " dstStride=" << dstStride;
++
++      passed =
++          compare_values_2d( sstm_subtest.str(), dst_ref.data(), dst_kvcl.data(), height, width, dstStride ) && passed;
++    }
++
++    // Timing with fixed strides and coefficients.
++    const unsigned tSrcStride = width + 7;
++    const unsigned tDstStride = width;
++    const ptrdiff_t tOffset = 3 * ( 1 + tSrcStride );
++
++    const TFilterCoeff* pCoeffH =
++        width == 4 ? InterpolationFilter::m_lumaFilter4x4[8] : InterpolationFilter::m_lumaFilter[8];
++    const TFilterCoeff* pCoeffV = pCoeffH;
++
++    auto ref_fn  = width == 4 ? opt->m_filter4x4[0][isLast] : opt->m_filter16xH[0][isLast];
++    auto kvcl_fn = width == 4 ? opt->m_filter4x4_KVCL[isLast] : opt->m_filter16xH_KVCL[isLast];
++
++    std::generate( src.begin(), src.end(), inp_gen );
++
++    // Best of several rounds: the per-round window is short, so frequency and
++    // cache state can otherwise swing the result by more than 10%.
++    const unsigned rounds = 5;
++    double ref_ns         = 1e18;
++    double kvcl_ns        = 1e18;
++
++    for( unsigned r = 0; r < rounds; r++ )
++    {
++      auto t0 = std::chrono::high_resolution_clock::now();
++      for( unsigned i = 0; i < iterations; i++ )
++      {
++        ref_fn( clpRng, src.data() + tOffset, ( int )tSrcStride, dst_ref.data(), ( int )tDstStride, ( int )width,
++                ( int )height, pCoeffH, pCoeffV );
++      }
++      auto t1 = std::chrono::high_resolution_clock::now();
++      for( unsigned i = 0; i < iterations; i++ )
++      {
++        kvcl_fn( clpRng, src.data() + tOffset, ( int )tSrcStride, dst_kvcl.data(), ( int )tDstStride, ( int )width,
++                 ( int )height, pCoeffH, pCoeffV );
++      }
++      auto t2 = std::chrono::high_resolution_clock::now();
++
++      ref_ns  = std::min( ref_ns, std::chrono::duration<double, std::nano>( t1 - t0 ).count() / iterations );
++      kvcl_ns = std::min( kvcl_ns, std::chrono::duration<double, std::nano>( t2 - t1 ).count() / iterations );
++    }
++
++    out_ref_ns  = ref_ns;
++    out_kvcl_ns = kvcl_ns;
++  }
++
++  return passed;
++}
++
+ template<bool isLast, unsigned width>
+ static bool check_filterWxH_N4( InterpolationFilter* ref, InterpolationFilter* opt, unsigned height, unsigned num_cases )
+ {
+@@ -2189,6 +2428,33 @@ static bool test_InterpolationFilter()
+   passed = check_filterCopy<1, 1>( &ref, &opt, num_cases, false ) && passed;
+   passed = check_filterCopy<1, 0>( &ref, &opt, num_cases, true ) && passed;
+ 
++  // kvcl comparison against the vvenc NEON implementations.
++  // isLast=0 and isLast=1 take the same code path, so report their mean.
++  auto report_kvcl_filter = []( const char* name, double ref_ns, double kvcl_ns ) {
++    printf( "  %s: vvenc %8.2f ns/call  kvcl %8.2f ns/call  speedup %5.2fx\n", name, ref_ns, kvcl_ns,
++            ref_ns / kvcl_ns );
++  };
++  auto kvcl_mean = []( double a, double b ) { return 0.5 * ( a + b ); };
++
++  {
++    double ref[2], kvcl[2];
++    passed = check_KVCL_filterWxH_N8<false, 16, 16>( &opt, num_cases, KVCL_ITERATIONS, ref[0], kvcl[0] ) && passed;
++    passed = check_KVCL_filterWxH_N8<true, 16, 16>( &opt, num_cases, KVCL_ITERATIONS, ref[1], kvcl[1] ) && passed;
++    report_kvcl_filter( kvcl_filter_name( 16, 16 ), kvcl_mean( ref[0], ref[1] ), kvcl_mean( kvcl[0], kvcl[1] ) );
++  }
++  {
++    double ref[2], kvcl[2];
++    passed = check_KVCL_filterWxH_N8<false, 16, 8>( &opt, num_cases, KVCL_ITERATIONS, ref[0], kvcl[0] ) && passed;
++    passed = check_KVCL_filterWxH_N8<true, 16, 8>( &opt, num_cases, KVCL_ITERATIONS, ref[1], kvcl[1] ) && passed;
++    report_kvcl_filter( kvcl_filter_name( 16, 8 ), kvcl_mean( ref[0], ref[1] ), kvcl_mean( kvcl[0], kvcl[1] ) );
++  }
++  {
++    double ref[2], kvcl[2];
++    passed = check_KVCL_filterWxH_N8<false, 4, 4>( &opt, num_cases, KVCL_ITERATIONS, ref[0], kvcl[0] ) && passed;
++    passed = check_KVCL_filterWxH_N8<true, 4, 4>( &opt, num_cases, KVCL_ITERATIONS, ref[1], kvcl[1] ) && passed;
++    report_kvcl_filter( kvcl_filter_name( 4, 4 ), kvcl_mean( ref[0], ref[1] ), kvcl_mean( kvcl[0], kvcl[1] ) );
++  }
++
+   return passed;
+ }
+ #endif // ENABLE_SIMD_OPT_MCIF
+@@ -2352,6 +2618,7 @@ static const UnitTestEntry test_suites[] = {
+ #endif
+ #if ENABLE_SIMD_OPT_MCTF
+     { "MCTF", test_MCTF },
++    { "KVCL_MCTF", test_KVCL_MCTF },
+ #endif
+ #if ENABLE_SIMD_OPT_BDOF
+     { "InterPred", test_InterPred },

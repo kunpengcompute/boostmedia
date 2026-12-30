@@ -1661,9 +1661,9 @@ IIRIIR函数调用流程如下：
 |len|源向量和目标向量长度。|[3 × order + 1, INT_MAX]|输入|
 |dlyLine（init和setDly函数中）|指向包含延迟线向量的指针。|向量可以为NULL，如果为NULL，则用初始条件填充延迟线|输入|
 |dlyLine（getDly函数中）|指向延迟线值的指针。|非空|输出|
-|policy（init函数中）|指向内存存储IIRIIRPolicy的指针的指针。|非空|输出|
-|policy（setDly函数中）|指向IIRIIRPolicy结构体的指针。|非空|输入|
-|policy（滤波函数中和release函数中）|指向IIRIIRPolicy结构体的指针。|非空|输入|
+|policy（init函数中）|指向内存存储IIRPolicy的指针的指针。|非空|输出|
+|policy（setDly函数中）|指向IIRPolicy结构体的指针。|非空|输入|
+|policy（滤波函数中和release函数中）|指向IIRPolicy结构体的指针。|非空|输入|
 
 **返回值**
 
@@ -1683,9 +1683,9 @@ IIRIIR函数调用流程如下：
 
 >![](../../public_sys-resources/icon-note.gif) **说明：** 
 >
->- 调用该接口计算之前，必须调用Init接口初始化IIRIIRPolicy规范结构。
->- IIRIIRPolicy结构体初始化需在Init函数中进行申请的，用户无法自己进行该结构体申请定义。
->- IIRIIRPolicy结构体初始化成功后，如果执行滤波失败，必须使用Release函数释放结构体。
+>- 调用该接口计算之前，必须调用Init接口初始化IIRPolicy规范结构。
+>- IIRPolicy结构体初始化需在Init函数中进行申请的，用户无法自己进行该结构体申请定义。
+>- IIRPolicy结构体初始化成功后，如果执行滤波失败，必须使用Release函数释放结构体。
 >- 请保证 `len > 3 * order`。当前实现会读取两端的样本进行镜像延拓。长度恰好为 3 × order 时，参数检查不会报错，但延拓会越界读取。
 
 **示例**
